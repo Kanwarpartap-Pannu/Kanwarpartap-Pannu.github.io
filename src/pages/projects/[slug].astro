@@ -6,7 +6,6 @@ import ProjectGallery from "../../components/ProjectGallery.astro";
 import StatusBadge from "../../components/StatusBadge.astro";
 import Gallery from "../../components/mdx/Gallery.astro";
 import YouTube from "../../components/mdx/YouTube.astro";
-import SnnDemo from "../../components/demos/SnnDemo.astro";
 
 export async function getStaticPaths() {
   const projects = await getCollection("projects");
@@ -138,7 +137,7 @@ const gallery = galleries[project.id] ?? [];
 
       <ProjectGallery images={gallery} />
 
-      <Content components={{ Gallery, YouTube, SnnDemo }} />
+      <Content components={{ Gallery, YouTube }} />
 
       <!-- Bottom GitHub CTA -->
       {project.data.github && (
