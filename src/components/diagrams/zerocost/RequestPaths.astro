@@ -1,0 +1,97 @@
+---
+// The cache controller FSM (rtl/cache_controller.sv), shown as the
+// path each kind of request takes through its states.
+import DiagramFrame from "../DiagramFrame.astro";
+
+const paths = [
+  {
+    name: "Hit",
+    when: "The line is in the cache",
+    states: ["ACTIVE"],
+    note: "Served without leaving ACTIVE",
+  },
+  {
+    name: "Miss",
+    when: "The set has an empty entry or a CRE",
+    states: ["ACTIVE", "READING_MEM", "INSERT", "ACTIVE"],
+    waits: ["READING_MEM"],
+  },
+  {
+    name: "Miss in a full set",
+    when: "Every entry is shared or dirty",
+    states: ["ACTIVE", "RELOC_ONE", "RELOC_TWO", "RELOC_THREE", "READING_MEM", "INSERT", "ACTIVE"],
+    waits: ["READING_MEM"],
+    key: true,
+    note: "Goes to MISS_BUFFER_HIT instead of READING_MEM if the line is in the writeback buffer",
+  },
+  {
+    name: "Writeback buffer hit",
+    when: "The missed line is still waiting in the buffer",
+    states: ["ACTIVE", "MISS_BUFFER_HIT", "ACTIVE"],
+  },
+  {
+    name: "VINV eviction",
+    when: "A dirty line is released and q would break the VINV",
+    states: ["ACTIVE", "WRITE_BUFFER", "ACTIVE"],
+    note: "Goes straight to WRITE_MEM if the buffer is full",
+  },
+  {
+    name: "Background drain",
+    when: "The cache is idle and the buffer is not empty",
+    states: ["ACTIVE", "POP_BUFFER", "WRITE_MEM", "ACTIVE"],
+    waits: ["WRITE_MEM"],
+  },
+];
+
+const isReloc = (s: string) => s.startsWith("RELOC_");
+---
+
+<DiagramFrame
+  label="Cache controller"
+  title="The path each request takes through the FSM"
+  caption="Highlighted states are the three relocation cycles. A ⟳ marks a state that waits on main memory."
+>
+  <div class="flex flex-col">
+    {paths.map((p) => (
+      <div class={`row grid gap-3 py-4 md:grid-cols-[14rem_1fr] md:gap-6 ${p.key ? "key" : ""}`}>
+        <div>
+          <div class="text-sm font-semibold text-heading">{p.name}</div>
+          <div class="text-xs leading-5 text-muted">{p.when}</div>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-x-1.5 gap-y-2">
+            {p.states.map((s, i) => (
+              <>
+                {i > 0 && <span class="sep" aria-hidden="true">→</span>}
+                <span class={`state ${isReloc(s) ? "reloc" : ""} ${s === "ACTIVE" ? "home" : ""}`}>
+                  {s}{p.waits?.includes(s) && <span class="wait" title="waits on memory"> ⟳</span>}
+                </span>
+              </>
+            ))}
+          </div>
+          {p.note && <div class="mt-2 text-xs leading-5 text-muted">{p.note}</div>}
+        </div>
+      </div>
+    ))}
+  </div>
+</DiagramFrame>
+
+<style>
+  .row + .row { border-top: 1px solid var(--site-border); }
+
+  .state {
+    display: inline-block;
+    border: 1px solid var(--site-border);
+    background: var(--site-page);
+    border-radius: 0.4rem;
+    padding: 0.2rem 0.5rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.72rem;
+    color: var(--site-heading);
+    white-space: nowrap;
+  }
+  .state.home { color: var(--site-muted); }
+  .state.reloc { background: var(--dg-ok-bg); border-color: var(--dg-ok-bd); color: var(--dg-ok-fg); font-weight: 600; }
+  .wait { color: var(--site-accent); }
+  .sep { color: var(--site-muted); font-size: 0.8rem; }
+</style>

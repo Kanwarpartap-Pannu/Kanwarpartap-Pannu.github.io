@@ -93,12 +93,52 @@ Whichever `display` you pick, the post's page shows **every** photo. Choose how 
 |---|---|
 | `gallery` (the default, no line needed) | One photo at a time, like the engineering project pages: ← → arrows, the caption underneath, a row of thumbnails, and click to view full screen. |
 | `collage` | All photos at once in a collage, each keeping its own shape, with captions underneath. Click any photo to view it full screen, with arrows, arrow keys, swipe, and Esc to close. |
+| `none` | No photos at the top. Use this when you place them in the text with `<Gallery>` (in an `.mdx` post). |
 
 ```yaml
 pageLayout: collage
 ```
 
 A photo without a caption shows the post title instead (gallery) or no caption (collage).
+
+## Images, videos, and galleries inside the text
+
+**Images:** standard Markdown works anywhere in the text, and the image is resized automatically:
+
+```markdown
+![Finisher's medal](./images/medal.jpg)
+```
+
+**YouTube:** put a YouTube link **on its own line** and it becomes a player. A link inside a sentence stays a normal link.
+
+```markdown
+Here's the clip:
+
+https://www.youtube.com/watch?v=VIDEO_ID
+```
+
+**Galleries between paragraphs (.mdx files):** rename the post from `.md` to `.mdx` and you can place a gallery or collage anywhere in the text. No import lines needed:
+
+```mdx
+Day one of training...
+
+<Gallery images={["./images/a.jpg", "./images/b.jpg"]} />
+
+<Gallery
+  layout="collage"
+  images={[
+    { src: "./images/a.jpg", caption: "Start line" },
+    "./images/b.jpg",
+  ]}
+/>
+
+<YouTube url="https://youtu.be/VIDEO_ID" />
+```
+
+- `layout` is `"gallery"` (default, one photo at a time) or `"collage"` (all at once).
+- If you place the photos in the text yourself, set `pageLayout: none` so they don't also appear at the top.
+- In `.mdx`, characters like `{`, `}` and `<` have special meaning; write them as `\{` or `&lt;` in normal text.
+- `fitness/brampton-half-marathon.mdx` is a working example.
 
 ## Extra fields for each section
 

@@ -4,6 +4,9 @@ import Layout from "../../layouts/Layout.astro";
 import { getCollection, render } from "astro:content";
 import ProjectGallery from "../../components/ProjectGallery.astro";
 import StatusBadge from "../../components/StatusBadge.astro";
+import Gallery from "../../components/mdx/Gallery.astro";
+import YouTube from "../../components/mdx/YouTube.astro";
+import SnnDemo from "../../components/demos/SnnDemo.astro";
 
 export async function getStaticPaths() {
   const projects = await getCollection("projects");
@@ -17,20 +20,8 @@ export async function getStaticPaths() {
 const { project } = Astro.props;
 const { Content } = await render(project);
 const galleries = {
-  "zerocost-llc": [
-    {
-      src: "/images/zerocost-llc/zcllc_component_diagram.jpg",
-      alt: "ZeroCost-LLC component architecture",
-    },
-    {
-      src: "/images/zerocost-llc/flow_chart.jpg",
-      alt: "Cache request and relocation dataflow",
-    },
-    {
-      src: "/images/zerocost-llc/state_diagram.jpg",
-      alt: "Cache controller state diagram",
-    },
-  ],
+  // zerocost-llc: no gallery; its diagrams are built into the page
+  // (src/components/diagrams/zerocost/).
   "riscv-cpu": [
     {
       src: "/images/riscv-cpu/core_datapath.png",
@@ -69,7 +60,7 @@ const gallery = galleries[project.id] ?? [];
   title={`${project.data.title} | Engineering Portfolio`}
   description={project.data.description}
 >
-  <main class="mx-auto max-w-4xl px-6 py-10">
+  <main class="mx-auto max-w-article px-6 py-10">
 
     <!-- Back navigation -->
     <a
@@ -147,7 +138,7 @@ const gallery = galleries[project.id] ?? [];
 
       <ProjectGallery images={gallery} />
 
-      <Content />
+      <Content components={{ Gallery, YouTube, SnnDemo }} />
 
       <!-- Bottom GitHub CTA -->
       {project.data.github && (

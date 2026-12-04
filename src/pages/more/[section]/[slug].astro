@@ -1,11 +1,13 @@
 ---
-import { getImage } from "astro:assets";
+import { getImage, Image } from "astro:assets";
 import { render } from "astro:content";
 import Layout from "../../../layouts/Layout.astro";
 import StarRating from "../../../components/more/StarRating.astro";
 import SampleBadge from "../../../components/more/SampleBadge.astro";
 import ProjectGallery from "../../../components/ProjectGallery.astro";
 import PhotoCollage from "../../../components/more/PhotoCollage.astro";
+import Gallery from "../../../components/mdx/Gallery.astro";
+import YouTube from "../../../components/mdx/YouTube.astro";
 import {
   MORE_SECTIONS,
   REVIEW_KINDS,
@@ -41,11 +43,12 @@ const data = entry.data as MoreEntry["data"] & {
 };
 
 const videoId = youtubeId(data.video);
-// Movie and TV reviews: the first image is the poster, which is shown on the
-// collage card. The page shows only the stills that follow it.
+// Reviews: the first image is the cover/poster. It sits beside the rating at
+// the top of the page; the gallery shows only the stills that follow it.
 const allPhotos = getPhotos(entry);
-const posterOnCardOnly = section.key === "reviews" && (data.kind === "movie" || data.kind === "series");
-const photos = posterOnCardOnly ? allPhotos.slice(1) : allPhotos;
+const isReview = section.key === "reviews";
+const reviewCover = isReview ? allPhotos[0] : undefined;
+const photos = isReview ? allPhotos.slice(1) : allPhotos;
 // Resized web versions for the gallery (same scroller as the project pages).
 // The caption under each photo is its `caption`, or the post title.
 const gallery = await Promise.all(
@@ -68,7 +71,7 @@ const details = [
   title={`${data.title} | ${section.title} | Kanwar Pannu`}
   description={data.summary ?? section.blurb}
 >
-  <main class="mx-auto max-w-4xl px-6 py-14">
+  <main class="mx-auto max-w-article px-6 py-14">
 
     <a
       href={`/more/${section.key}`}
@@ -116,7 +119,7 @@ const details = [
     ) : null}
 
     <!-- Photos: one at a time (gallery) or all at once (collage), per `pageLayout` -->
-    {!videoId && photos.length > 0 && (
+    {!videoId && !isReview && photos.length > 0 && data.pageLayout !== "none" && (
       <div class="mb-10">
         {data.pageLayout === "collage" ? (
           <PhotoCollage photos={photos} title={data.title} />
@@ -126,29 +129,44 @@ const details = [
       </div>
     )}
 
-    <!-- Reviews: one overall rating, taken from `rating` in the file -->
-    {section.key === "reviews" && (
-      <section class="mb-10">
-        <h2 class="mb-4 text-2xl font-bold tracking-tight text-heading">Rating</h2>
-        {typeof data.rating === "number" ? (
-          <div class="flex flex-wrap items-center gap-4">
-            <StarRating rating={data.rating} size="lg" />
-            <span class="text-2xl font-bold text-heading">
-              {data.rating}<span class="text-lg font-medium text-muted"> / 5</span>
-            </span>
-          </div>
-        ) : (
-          <p class="text-muted">Not rated yet.</p>
+    <!-- Reviews: a left column with the cover and, under it, the rating (from
+         `rating` in the file); the review text sits in its own column beside it.
+         On phones the cover and rating go side by side above the text. -->
+    <div class={isReview ? "sm:grid sm:grid-cols-[12rem_minmax(0,1fr)] sm:items-start sm:gap-10" : ""}>
+    {isReview && (
+      <section class="mb-10 flex items-center gap-6 sm:mb-0 sm:flex-col sm:items-start sm:gap-5">
+        {reviewCover && (
+          <Image
+            src={reviewCover.src}
+            alt={reviewCover.caption ?? `${data.title} cover`}
+            width={400}
+            class="w-32 shrink-0 rounded-lg border border-border shadow-md sm:w-full"
+          />
         )}
+        <div>
+          <h2 class="mb-3 text-2xl font-bold tracking-tight text-heading">Rating</h2>
+          {typeof data.rating === "number" ? (
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <StarRating rating={data.rating} size="lg" />
+              <span class="text-2xl font-bold text-heading">
+                {data.rating}<span class="text-lg font-medium text-muted"> / 5</span>
+              </span>
+            </div>
+          ) : (
+            <p class="text-muted">Not rated yet.</p>
+          )}
+        </div>
       </section>
     )}
 
-    <article class="project-content">
-      <Content />
+    <article class={`project-content min-w-0 ${isReview ? "[&>:first-child]:mt-0" : ""}`}>
+      <!-- <Gallery> and <YouTube> can be used inside .mdx posts -->
+      <Content components={{ Gallery, YouTube }} />
     </article>
+    </div>
 
-    <!-- With a video at the top, the photos go below the write-up -->
-    {videoId && gallery.length > 0 && (
+    <!-- With a video at the top, or on reviews, the photos go below the write-up -->
+    {(videoId || isReview) && gallery.length > 0 && data.pageLayout !== "none" && (
       <section class="mt-12">
         <h2 class="mb-5 text-2xl font-bold text-heading">Photos</h2>
         {data.pageLayout === "collage" ? (

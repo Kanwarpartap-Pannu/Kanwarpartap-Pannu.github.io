@@ -1,0 +1,74 @@
+---
+// Conventional inclusive LLC vs ZeroCost-LLC when a miss lands in a full set.
+import DiagramFrame from "../DiagramFrame.astro";
+
+const conventional = [
+  { text: "Miss, and the set is full" },
+  { text: "Evict the least recently used line" },
+  { text: "Does a core still hold that line?" },
+  { text: "Back-invalidate that core", badge: "unpredictable delay", tone: "warn" },
+  { text: "Insert the new line" },
+];
+
+const zerocost = [
+  { text: "Miss, and the set is full" },
+  { text: "Relocate the victim to a clean entry in another set", badge: "always 3 cycles", tone: "ok" },
+  { text: "Insert the new line" },
+  { text: "No core ever loses a line it is using", tone: "ok-soft" },
+];
+
+const columns = [
+  { title: "Conventional inclusive LLC", tone: "warn", steps: conventional },
+  { title: "ZeroCost-LLC", tone: "ok", steps: zerocost },
+];
+---
+
+<DiagramFrame
+  label="The difference"
+  title="What happens when a miss lands in a full set"
+  caption="A conventional inclusive cache has to take a line away from a core, which adds a delay that is hard to bound. ZeroCost-LLC moves the line instead, so the worst case is a fixed, known cost."
+>
+  <div class="grid gap-5 md:grid-cols-2">
+    {columns.map((col) => (
+      <div class={`col rounded-xl border p-5 ${col.tone}`}>
+        <div class="col-title mb-4 text-sm font-semibold tracking-wide uppercase">{col.title}</div>
+        <div class="flex flex-col items-stretch">
+          {col.steps.map((step, i) => (
+            <>
+              {i > 0 && <div class="arrow" aria-hidden="true">↓</div>}
+              <div class={`step rounded-lg border px-4 py-3 text-sm leading-6 ${step.tone ?? ""}`}>
+                <span class="text-heading">{step.text}</span>
+                {step.badge && <span class={`badge ml-2 ${step.tone}`}>{step.badge}</span>}
+              </div>
+            </>
+          ))}
+        </div>
+      </div>
+    ))}
+  </div>
+</DiagramFrame>
+
+<style>
+  .col { border-color: var(--site-border); background: var(--site-page); }
+  .col.warn .col-title { color: var(--dg-warn-fg); }
+  .col.ok .col-title { color: var(--dg-ok-fg); }
+
+  .step { border-color: var(--site-border); background: var(--site-surface); }
+  .step.warn { border-color: var(--dg-warn-bd); background: var(--dg-warn-bg); }
+  .step.ok { border-color: var(--dg-ok-bd); background: var(--dg-ok-bg); }
+  .step.ok-soft { border-style: dashed; border-color: var(--dg-ok-bd); }
+
+  .arrow { text-align: center; line-height: 1.5rem; color: var(--site-muted); }
+
+  .badge {
+    display: inline-block;
+    border-radius: 999px;
+    padding: 0 0.5rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.7rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .badge.warn { color: var(--dg-warn-fg); background: var(--site-surface); border: 1px solid var(--dg-warn-bd); }
+  .badge.ok { color: var(--dg-ok-fg); background: var(--site-surface); border: 1px solid var(--dg-ok-bd); }
+</style>

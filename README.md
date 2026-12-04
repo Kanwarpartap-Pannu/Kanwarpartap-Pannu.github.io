@@ -62,6 +62,14 @@ Every project appears on the **Projects page** (`/projects`), newest first, as a
 
 3. To add a gallery, put the images in `public/images/<project>/` and list them under the project's name in `src/pages/projects/[slug].astro`.
 
+## Writing posts and project pages
+
+Content files can be `.md` (Markdown) or `.mdx` (Markdown that can also contain components).
+
+- **Images in the text:** `![Alt text](./images/photo.jpg)`
+- **YouTube:** a YouTube link on its own line becomes an embedded player (handled by `src/plugins/remark-youtube.mjs`).
+- **In .mdx files:** `<Gallery images={[...]} />` and `<YouTube url="..." />` can go anywhere in the text. See `src/content/more/README.md` for details.
+
 ## Adding to "& More"
 
 Music, art, reviews, DIY projects, and fitness live in `src/content/more/`, with one folder per section and one Markdown file per card. See [`src/content/more/README.md`](src/content/more/README.md) for the fields and examples.

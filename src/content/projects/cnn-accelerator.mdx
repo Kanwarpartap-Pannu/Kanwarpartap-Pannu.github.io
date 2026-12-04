@@ -23,6 +23,8 @@ This project is a **spiking convolutional neural network accelerator written in 
 
 The end goal is a live demo on an FPGA: a Python script on a host computer streams MNIST images to the board **byte by byte over UART**, the FPGA runs the full spiking forward pass on its own, and it sends the prediction back along with the spike count of every output neuron.
 
+<SnnDemo />
+
 ## Engineering Highlights
 
 - **Multiplier-Free Convolution:** Implemented a 5×5 convolution layer with three output channels. Since the inputs are spikes, each weight is simply switched on or off and summed through a pipelined adder tree, so the layer uses no multipliers.

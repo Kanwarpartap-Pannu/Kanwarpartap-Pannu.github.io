@@ -7,7 +7,7 @@ import { glob } from "astro/loaders";
 
 const projects = defineCollection({
   loader: glob({
-    pattern: "**/*.md",
+    pattern: "**/*.{md,mdx}",
     base: "./src/content/projects",
   }),
 
@@ -58,7 +58,8 @@ const moreBase = ({ image }: Pick<SchemaContext, "image">) => {
     // How the photos are shown on the post's own page:
     //   gallery = one photo at a time with arrows and thumbnails (default)
     //   collage = all photos at once in a collage; click one to view full screen
-    pageLayout: z.enum(["gallery", "collage"]).default("gallery"),
+    //   none    = no photos at the top (place them in the text with <Gallery> in .mdx)
+    pageLayout: z.enum(["gallery", "collage", "none"]).default("gallery"),
     // For `spread`: the most cards to show; the last one says "+N more".
     maxCards: z.number().int().min(1).default(4),
     video: z.string().url().optional(),
@@ -69,7 +70,7 @@ const moreBase = ({ image }: Pick<SchemaContext, "image">) => {
 };
 
 const moreLoader = (folder: string) =>
-  glob({ pattern: "*.md", base: `./src/content/more/${folder}` });
+  glob({ pattern: "*.{md,mdx}", base: `./src/content/more/${folder}` });
 
 const music = defineCollection({
   loader: moreLoader("music"),

@@ -1,0 +1,137 @@
+---
+// The three relocation cycles, drawn as two 4-way sets.
+// Example from docs/relocation_flow.md in the ZeroCost-LLC repository.
+import DiagramFrame from "../DiagramFrame.astro";
+
+type Kind = "shared" | "dirty" | "clean" | "cre" | "victim" | "moved" | "empty";
+type Way = { line: string; kind: Kind };
+
+const w = (line: string, kind: Kind): Way => ({ line, kind });
+
+const kindLabel: Record<Kind, string> = {
+  shared: "shared",
+  dirty: "dirty",
+  clean: "clean",
+  cre: "CRE",
+  victim: "victim",
+  moved: "relocated",
+  empty: "free",
+};
+
+const steps = [
+  {
+    tag: "Before",
+    state: "ACTIVE",
+    text: "A core misses on line X, which maps to set 0. Every line in set 0 is held by a core or dirty, so evicting any of them would back-invalidate a core.",
+    set0: [w("A", "shared"), w("B", "dirty"), w("V", "shared"), w("C", "shared")],
+    set1: [w("D", "shared"), w("E", "cre"), w("F", "dirty"), w("G", "shared")],
+    temp: "",
+    pointer: "V → (set 0, way 2)",
+  },
+  {
+    tag: "Cycle 1",
+    state: "RELOC_ONE",
+    text: "Pick the LRU line V as the victim. Save where its tag lives and copy its data into a temporary register.",
+    set0: [w("A", "shared"), w("B", "dirty"), w("V", "victim"), w("C", "shared")],
+    set1: [w("D", "shared"), w("E", "cre"), w("F", "dirty"), w("G", "shared")],
+    temp: "V",
+    pointer: "V → (set 0, way 2)",
+  },
+  {
+    tag: "Cycle 2",
+    state: "RELOC_TWO",
+    text: "Write V into the clean relocation entry in set 1. Point V's tag at its new home and the entry's reverse pointer back at V's tag.",
+    set0: [w("A", "shared"), w("B", "dirty"), w("V", "victim"), w("C", "shared")],
+    set1: [w("D", "shared"), w("V", "moved"), w("F", "dirty"), w("G", "shared")],
+    temp: "V",
+    pointer: "V → (set 1, way 1)",
+  },
+  {
+    tag: "Cycle 3",
+    state: "RELOC_THREE",
+    text: "Invalidate E's tag. E was clean, so memory already has it and nothing is written back. Free V's old entry so X can be inserted.",
+    set0: [w("A", "shared"), w("B", "dirty"), w("X", "empty"), w("C", "shared")],
+    set1: [w("D", "shared"), w("V", "moved"), w("F", "dirty"), w("G", "shared")],
+    temp: "",
+    pointer: "V → (set 1, way 1)",
+  },
+];
+
+const legend: Kind[] = ["shared", "dirty", "cre", "victim", "moved", "empty"];
+const legendText: Record<Kind, string> = {
+  shared: "held by a core",
+  dirty: "dirty",
+  clean: "clean",
+  cre: "clean relocation entry",
+  victim: "victim",
+  moved: "relocated line",
+  empty: "free for the new line",
+};
+---
+
+<DiagramFrame
+  label="Relocation, cycle by cycle"
+  title="Moving a line between sets in three cycles"
+  caption="Cores keep using V the whole time, because lookups go through V's tag, which now points to set 1. Line E is simply dropped: the next access to it misses and refetches it from memory."
+>
+  <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    {steps.map((s, i) => (
+      <div class={`card flex flex-col rounded-xl border p-4 ${i === 0 ? "before" : ""}`}>
+        <div class="mb-3 flex items-baseline justify-between gap-2">
+          <div class="text-sm font-semibold text-heading">{s.tag}</div>
+          <div class="font-mono text-[11px] text-muted">{s.state}</div>
+        </div>
+
+        {[["Set 0", s.set0], ["Set 1", s.set1]].map(([name, ways]) => (
+          <div class="mb-2">
+            <div class="mb-1 font-mono text-[11px] text-muted">{name as string}</div>
+            <div class="grid grid-cols-4 gap-1.5">
+              {(ways as Way[]).map((way) => (
+                <div class={`way ${way.kind} flex flex-col items-center justify-center rounded-md border py-1.5`}>
+                  <span class="font-mono text-sm font-bold">{way.line}</span>
+                  <span class="text-[10px] leading-4">{kindLabel[way.kind]}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+
+        <div class="mt-1 mb-3 flex flex-wrap gap-1.5 font-mono text-[11px]">
+          <span class="chip">temp: {s.temp || "–"}</span>
+          <span class="chip">tag {s.pointer}</span>
+        </div>
+
+        <div class="mt-auto text-xs leading-5 text-body">{s.text}</div>
+      </div>
+    ))}
+  </div>
+
+  <div class="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted">
+    {legend.map((k) => (
+      <span class="inline-flex items-center gap-1.5">
+        <span class={`way ${k} inline-block h-3 w-3 rounded-sm border`}></span>
+        {legendText[k]}
+      </span>
+    ))}
+  </div>
+</DiagramFrame>
+
+<style>
+  .card { border-color: var(--site-border); background: var(--site-page); }
+
+  .way { color: var(--site-body); background: var(--site-surface); border-color: var(--site-border); }
+  .way.shared { background: var(--dg-shared-bg); border-color: var(--dg-shared-bd); color: var(--dg-shared-fg); }
+  .way.dirty { background: var(--dg-dirty-bg); border-color: var(--dg-dirty-bd); color: var(--dg-dirty-fg); }
+  .way.cre { background: var(--site-surface); border-color: var(--dg-ok-bd); border-style: dashed; color: var(--dg-ok-fg); }
+  .way.victim { background: var(--dg-warn-bg); border-color: var(--dg-warn-fg); color: var(--dg-warn-fg); border-width: 2px; }
+  .way.moved { background: var(--dg-ok-bg); border-color: var(--dg-ok-fg); color: var(--dg-ok-fg); border-width: 2px; }
+  .way.empty { background: transparent; border-style: dashed; border-color: var(--site-muted); color: var(--site-muted); }
+
+  .chip {
+    border: 1px solid var(--site-border);
+    background: var(--site-surface);
+    border-radius: 0.375rem;
+    padding: 0.1rem 0.4rem;
+    color: var(--site-heading);
+  }
+</style>

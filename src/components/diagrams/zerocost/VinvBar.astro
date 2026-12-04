@@ -1,0 +1,73 @@
+---
+// The Vacancy Invariant shown on the default configuration
+// (LLC_CAP = 8 lines, CORE_COUNT = 2, PRIV_CAP = 2).
+import DiagramFrame from "../DiagramFrame.astro";
+
+const M = 8;
+const N = 2;
+const T = 2;
+const qMax = M - N * T; // dirty, unshared lines allowed
+const heldMax = N * T - 1; // during a miss the requester holds at most T - 1
+
+const cells = [
+  ...Array.from({ length: qMax }, () => ({ kind: "dirty", text: "Q" })),
+  ...Array.from({ length: heldMax }, () => ({ kind: "shared", text: "core" })),
+  { kind: "ok", text: "CRE" },
+];
+---
+
+<DiagramFrame
+  label="Vacancy Invariant"
+  title="Why a clean relocation target always exists"
+  caption={`Shown with the default configuration: M = ${M} lines, N = ${N} cores, T = ${T} lines per private cache. The tag array keeps a counter q of dirty lines that no core holds, and evicts to the writeback buffer before q can break the rule.`}
+>
+  <div class="mb-5 text-center font-mono text-lg text-heading">
+    M − |Q| ≥ N · T
+  </div>
+
+  <div class="grid grid-cols-8 gap-1.5 sm:gap-2">
+    {cells.map((c) => (
+      <div class={`cell ${c.kind} flex h-14 items-center justify-center rounded-lg border font-mono text-xs font-semibold sm:h-16 sm:text-sm`}>
+        {c.text}
+      </div>
+    ))}
+  </div>
+
+  <div class="mt-2 grid grid-cols-8 gap-1.5 sm:gap-2">
+    <div class="bracket col-span-4">
+      <div class="label">at most M − N·T = {qMax}</div>
+      <div class="sub">dirty lines no core holds</div>
+    </div>
+    <div class="bracket col-span-4">
+      <div class="label">at least N·T = {N * T}</div>
+      <div class="sub">every other line</div>
+    </div>
+  </div>
+
+  <div class="mt-6 grid gap-3 text-sm leading-6 sm:grid-cols-3">
+    <div class="note"><span class="dot dirty"></span><span>The cap on <strong>Q</strong> leaves at least N·T lines that are not dirty-and-unshared.</span></div>
+    <div class="note"><span class="dot shared"></span><span>During a miss the requesting core holds at most T − 1 lines, so cores hold at most <strong>{heldMax}</strong> of them.</span></div>
+    <div class="note"><span class="dot ok"></span><span>That leaves at least one clean, unshared line: a <strong>CRE</strong> that can be overwritten with no writeback.</span></div>
+  </div>
+</DiagramFrame>
+
+<style>
+  .cell.dirty { background: var(--dg-dirty-bg); border-color: var(--dg-dirty-bd); color: var(--dg-dirty-fg); }
+  .cell.shared { background: var(--dg-shared-bg); border-color: var(--dg-shared-bd); color: var(--dg-shared-fg); }
+  .cell.ok { background: var(--dg-ok-bg); border-color: var(--dg-ok-bd); color: var(--dg-ok-fg); border-width: 2px; }
+
+  .bracket {
+    border-top: 2px solid var(--site-border);
+    padding-top: 0.4rem;
+    text-align: center;
+  }
+  .bracket .label { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem; color: var(--site-heading); }
+  .bracket .sub { font-size: 0.75rem; color: var(--site-muted); }
+
+  .note { display: flex; gap: 0.6rem; align-items: flex-start; color: var(--site-body); }
+  .note strong { color: var(--site-heading); font-weight: 600; }
+  .dot { flex: none; margin-top: 0.45rem; width: 0.6rem; height: 0.6rem; border-radius: 999px; border: 1px solid; }
+  .dot.dirty { background: var(--dg-dirty-bg); border-color: var(--dg-dirty-bd); }
+  .dot.shared { background: var(--dg-shared-bg); border-color: var(--dg-shared-bd); }
+  .dot.ok { background: var(--dg-ok-bg); border-color: var(--dg-ok-bd); }
+</style>

@@ -1,0 +1,29 @@
+---
+// <YouTube> for use inside .mdx posts and projects. No import needed.
+//
+//   <YouTube url="https://youtu.be/VIDEO_ID" />
+//   <YouTube id="VIDEO_ID" title="Barney runs a marathon" />
+//
+// (In .md files you don't need this: just put the link on its own line.)
+import { youtubeId } from "../../lib/more";
+
+interface Props {
+  url?: string;
+  id?: string;
+  title?: string;
+}
+
+const { url, id, title = "YouTube video" } = Astro.props;
+const videoId = id ?? youtubeId(url);
+if (!videoId) throw new Error(`<YouTube>: couldn't read a video ID from ${url ?? "(no url or id given)"}`);
+---
+
+<div class="video-embed">
+  <iframe
+    src={`https://www.youtube-nocookie.com/embed/${videoId}`}
+    title={title}
+    loading="lazy"
+    allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
+    allowfullscreen
+  ></iframe>
+</div>

@@ -1,0 +1,103 @@
+---
+// Block diagram of ZeroCost-LLC (rtl/ in the repository).
+import DiagramFrame from "../DiagramFrame.astro";
+
+const modules = [
+  {
+    name: "Tag Array",
+    file: "tag_array.sv",
+    points: ["2× tag entries per set", "Sharers and LRU", "Relocation pointers", "VINV counter q"],
+    key: true,
+  },
+  {
+    name: "Data Array",
+    file: "data_array.sv",
+    points: ["Cache line storage", "Reverse pointer to each line's tag", "Clean relocation entry flags"],
+  },
+  {
+    name: "Writeback Buffer",
+    file: "writeback_buffer.sv",
+    points: ["FIFO of evicted dirty lines", "Searchable by address", "Drains while the cache is idle"],
+  },
+  {
+    name: "Memory Controller",
+    file: "memory_controller.sv",
+    points: ["Read and write handshakes", "Talks to main memory"],
+  },
+];
+---
+
+<DiagramFrame
+  label="Architecture"
+  title="Six modules, one controller in charge"
+  caption="The cache controller sequences every request. Tags and data are kept in separate arrays linked by pointers in both directions, which is what lets a line change sets without changing how cores look it up."
+>
+  <div class="flex flex-col items-center">
+    <div class="ext w-full max-w-lg rounded-xl border px-5 py-3 text-center">
+      <div class="text-sm font-semibold text-heading">Cores and their private caches</div>
+      <div class="font-mono text-[11px] text-muted">LOAD · STORE · EVICT · WRITEBACK</div>
+    </div>
+
+    <div class="link"><span>request ↓ &nbsp;·&nbsp; ↑ data, stall</span></div>
+
+    <div class="llc w-full rounded-2xl border-2 border-dashed p-4 sm:p-6">
+      <div class="mb-4 font-mono text-xs tracking-wide text-accent uppercase">ZeroCost-LLC</div>
+
+      <div class="mx-auto max-w-lg rounded-xl bg-accent px-5 py-4 text-center text-on-accent">
+        <div class="font-semibold">Cache Controller</div>
+        <div class="text-xs opacity-85">10-state FSM: hit, miss, relocate, evict, drain</div>
+        <div class="mt-1 font-mono text-[11px] opacity-70">cache_controller.sv</div>
+      </div>
+
+      <div class="link"><span>control and data</span></div>
+
+      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {modules.map((m) => (
+          <div class={`mod rounded-xl border p-4 ${m.key ? "key" : ""}`}>
+            <div class="text-sm font-semibold text-heading">{m.name}</div>
+            <div class="mb-2 font-mono text-[11px] text-muted">{m.file}</div>
+            <div class="flex flex-col gap-1 text-xs leading-5 text-body">
+              {m.points.map((p) => <div class="pt">{p}</div>)}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+
+    <div class="link"><span>via memory controller</span></div>
+
+    <div class="ext w-full max-w-lg rounded-xl border px-5 py-3 text-center">
+      <div class="text-sm font-semibold text-heading">Main Memory</div>
+      <div class="font-mono text-[11px] text-muted">memory.sv · byte-addressable · configurable delay</div>
+    </div>
+  </div>
+</DiagramFrame>
+
+<style>
+  .ext { border-color: var(--site-border); background: var(--site-page); }
+  .llc { border-color: color-mix(in srgb, var(--site-accent) 35%, transparent); background: var(--site-page); }
+  .mod { border-color: var(--site-border); background: var(--site-surface); }
+  .mod.key { border-color: var(--dg-shared-bd); background: var(--dg-shared-bg); }
+
+  .pt { position: relative; padding-left: 0.85rem; }
+  .pt::before { content: ""; position: absolute; left: 0; top: 0.55rem; width: 0.3rem; height: 0.3rem; border-radius: 999px; background: var(--site-accent); }
+
+  .link {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0.25rem 0;
+  }
+  .link::before, .link::after {
+    content: "";
+    width: 1px;
+    height: 0.9rem;
+    background: var(--site-muted);
+  }
+  .link span {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.7rem;
+    color: var(--site-muted);
+    padding: 0.15rem 0;
+  }
+</style>

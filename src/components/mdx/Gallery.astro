@@ -1,0 +1,74 @@
+---
+// <Gallery> for use inside .mdx posts and projects. No import needed.
+//
+//   <Gallery images={["./images/start.jpg", "./images/finish.jpg"]} />
+//
+//   <Gallery
+//     layout="collage"
+//     images={[
+//       { src: "./images/start.jpg", caption: "Start line" },
+//       "./images/finish.jpg",
+//     ]}
+//   />
+//
+// layout: "gallery" (default, one photo at a time) or "collage" (all at once).
+// Paths are written like in `images:` (./images/...). If two sections have
+// a photo with the same name, write "fitness/images/x.jpg" to pick one.
+import type { ImageMetadata } from "astro";
+import { getImage } from "astro:assets";
+import ProjectGallery from "../ProjectGallery.astro";
+import PhotoCollage from "../more/PhotoCollage.astro";
+
+type Item = string | { src: string; caption?: string };
+
+interface Props {
+  images: Item[];
+  layout?: "gallery" | "collage";
+  /** Caption used for photos that don't have their own. */
+  title?: string;
+}
+
+const { images, layout = "gallery", title = "" } = Astro.props;
+
+// Every image in the content folders, so posts can refer to them by path
+const allImages = import.meta.glob<{ default: ImageMetadata }>(
+  "/src/content/**/*.{jpg,jpeg,png,webp,avif,gif}",
+  { eager: true },
+);
+
+function resolve(path: string): ImageMetadata {
+  const wanted = "/" + path.replace(/^\.?\//, "");
+  const matches = Object.keys(allImages).filter((key) => key.endsWith(wanted));
+  if (matches.length === 0) {
+    throw new Error(`<Gallery>: couldn't find the image "${path}". Check the file name and that it's in an images/ folder.`);
+  }
+  if (matches.length > 1) {
+    console.warn(`<Gallery>: "${path}" matches ${matches.length} files; using ${matches[0]}. Add the section folder to pick one.`);
+  }
+  return allImages[matches[0]].default;
+}
+
+const photos = images.map((item) => {
+  const src = typeof item === "string" ? item : item.src;
+  const caption = typeof item === "string" ? undefined : item.caption;
+  return { src: resolve(src), caption };
+});
+
+const galleryImages =
+  layout === "gallery"
+    ? await Promise.all(
+        photos.map(async (photo) => ({
+          src: (await getImage({ src: photo.src, width: 1600, format: "webp" })).src,
+          alt: photo.caption ?? title,
+        })),
+      )
+    : [];
+---
+
+<div class="mdx-gallery my-10">
+  {layout === "collage" ? (
+    <PhotoCollage photos={photos} title={title} />
+  ) : (
+    <ProjectGallery images={galleryImages} />
+  )}
+</div>
