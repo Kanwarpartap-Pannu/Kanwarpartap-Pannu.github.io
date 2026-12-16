@@ -1,0 +1,31 @@
+---
+interface Props { sideways?: boolean; reverse?: boolean }
+const { sideways, reverse } = Astro.props;
+---
+<div class:list={["traces", { sideways, reverse }]} aria-hidden="true">
+  <svg viewBox="0 0 180 64" fill="none" stroke="currentColor" stroke-width="1.4">
+    {[-1, 1].map(sign => (
+      <g transform={sign < 0 ? "translate(180 0) scale(-1 1)" : undefined}>
+        {[0,1,2,3,4].map(i => (
+          <g opacity={i === 1 || i === 4 ? 1 : .52}>
+            <path d={`M${82-i*10} 0 v${25-i*3} l-20 20 V64`} />
+            <rect x={79-i*10} width="6" height="6" fill="currentColor" />
+            <rect x={59-i*10} y="58" width="6" height="6" fill="currentColor" />
+          </g>
+        ))}
+        <path d="M20 0v13L6 27v10" />
+        <circle cx="6" cy="40" r="3" />
+      </g>
+    ))}
+  </svg>
+</div>
+<style>
+  .traces { width: 180px; color: #e8ac50; }
+  .sideways { width: 64px; height: 180px; display: grid; place-content: center; }
+  .sideways svg { width: 180px; transform: rotate(-90deg); }
+  .reverse { transform: rotate(180deg); }
+  @media(max-width: 799px) {
+    .traces { width: 135px; height: 48px; }
+    .sideways svg { width: 135px; transform: none; }
+  }
+</style>

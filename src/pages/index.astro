@@ -1,8 +1,8 @@
 
 ---
 import Layout from "../layouts/Layout.astro";
-import ProjectCard from "../components/ProjectCard.astro";
-import SectionTitle from "../components/SectionTitle.astro";
+import DieArt from "../components/DieArt.astro";
+import Traces from "../components/Traces.astro";
 import SocialLinks from "../components/SocialLinks.astro";
 import { getCollection } from "astro:content";
 
@@ -18,191 +18,161 @@ const projects = (await getCollection("projects"))
   title="Engineering Portfolio | Kanwar Pannu"
   description="Computer engineering portfolio specializing in digital design, computer architecture, and AI hardware acceleration."
 >
-  <main>
-<!-- Hero Section -->
-<section class="mx-auto max-w-site px-6 py-24">
-  <div class="grid items-center gap-12 md:grid-cols-[minmax(0,0.9fr)_280px]">
-
-    <!-- Left: Your existing introduction -->
-    <div>
-      <!-- Keep your existing hero heading,
-           description, and buttons here -->
-      <p class="mb-5 font-mono text-sm tracking-wide text-accent">
-        COMPUTER ENGINEER / DIGITAL HARDWARE
-      </p>
-
-<div class="flex items-center gap-4 md:block">
-
-  <h1 class="shrink-0 text-4xl font-bold tracking-tight text-heading md:text-6xl">
-    Hi,
-    <span class="block">
-      I'm Kanwar
-    </span>
-  </h1>
-
-  <div class="flex min-w-0 flex-1 justify-center md:hidden">
-    <img
-      src="/images/grad_shot.jpg"
-      alt="Kanwar Pannu"
-      class="h-20 w-20 rounded-full border-2 border-accent object-cover object-top"
-    />
-  </div>
-
-</div>
-
-<p class="mt-6 max-w-xl text-lg leading-relaxed text-body">
-  I'm a recent computer engineering graduate interested in computer architecture,
-  digital design, and building hardware from the ground up.
-</p>
-
-<p class="mt-4 max-w-xl text-lg leading-relaxed text-body">
-  I enjoy turning ideas into working systems, from RTL to silicon.
-</p>
-
-<p class="mt-6 inline-flex items-start gap-2.5 rounded-lg border border-border bg-surface px-4 py-2.5 text-sm text-heading">
-  <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-emerald-600" aria-hidden="true"></span>
-  <span>
-    Open to entry-level <span class="font-semibold">RTL design, ASIC, and design verification</span> roles in Canada and the US.
-  </span>
-</p>
-
-      <div class="mt-10 flex flex-wrap items-center gap-4">
-        <a
-          href="#projects"
-          class="rounded-lg bg-accent px-6 py-3 font-semibold text-on-accent transition hover:bg-accent-hover"
-        >
-          Explore Projects →
-        </a>
-
-        <a
-          href="/resume"
-          class="rounded-lg border border-border px-6 py-3 font-semibold text-heading transition hover:border-accent hover:text-accent"
-        >
-          View Resume
-        </a>
-
-        <SocialLinks variant="hero" />
+  <main class="die">
+    <div class="cores">
+      <div class="portrait">
+        <figure class="chip-panel">
+          <img src="/images/grad_shot.jpg" alt="Kanwar Pannu at graduation" fetchpriority="high" />
+        </figure>
       </div>
-    </div>
-
-
-
-<!-- Portrait with CPU die frame -->
-<div class="relative mx-auto hidden w-full max-w-[320px] md:block">
-
-  <!-- CPU die: larger than portrait -->
-  <div class="absolute -inset-10 overflow-hidden rounded-2xl border border-border">
-    <img
-      src="/images/cpu_die.jpg"
-      alt=""
-      class="h-full w-full object-cover"
-    />
-  </div>
-
-  <!-- Portrait: stays the same size -->
-  <img
-    src="/images/grad_shot.jpg"
-    alt="Portrait of Kanwar Pannu"
-    class="relative z-10 h-75 w-full rounded-3xl object-cover object-top"
-  />
-
-</div>
-
-  </div>
-</section>
-
-
-
-<!-- Featured Projects + About Me -->
-<div class="mx-auto grid max-w-site gap-16 px-6 py-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-12">
-
-  <!-- LEFT: Featured Projects
-       On large screens this column takes the height of About Me
-       (h-0 + min-h-full) and the cards scroll inside it. -->
-  <section id="projects" class="min-w-0 lg:flex lg:h-0 lg:min-h-full lg:flex-col">
-    <SectionTitle number="01" title="Featured Projects" />
-
-    <div class="projects-scroll mt-8 grid gap-6 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-1 lg:pb-10 lg:pt-1">
-      <!-- Phones and tablets: a sideways swipe row. Each card is a bit
-           narrower than the screen so the next one peeks in from the right.
-           Desktop (lg): a normal vertical list inside the scroll box. -->
-      <div
-        class="projects-row -mx-6 flex snap-x snap-mandatory scroll-px-6 gap-4 overflow-x-auto px-6 pb-3 lg:mx-0 lg:grid lg:snap-none lg:gap-6 lg:overflow-visible lg:px-0 lg:pb-0"
-        aria-label="Featured projects"
-      >
-          {projects.map((project) => (
-            <div class="w-[85%] shrink-0 snap-start sm:w-[60%] md:w-[46%] lg:w-auto [&>a]:h-full">
-              <ProjectCard
-                title={project.data.title}
-                category={project.data.category}
-                description={project.data.description}
-                tags={project.data.tags}
-                link={`/projects/${project.id}`}
-                image={project.data.image}
-                status={project.data.status}
-              />
-            </div>
-          ))}
+      <Traces sideways />
+      <section id="about" class="chip-panel">
+        <div class="label">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2z"/>
+          </svg>
+          About Me
         </div>
+        <h1>Hi, I'm Kanwar<span>.</span></h1>
+        <p class="role">Computer Engineer / Digital Hardware</p>
+        <p>I'm a recent computer engineering graduate interested in computer architecture, digital design, and building hardware from the ground up.</p>
+        <details>
+          <summary>More about me</summary>
+          <p>
+            I started in research, spending two years in York University's neuromorphics group designing spiking neural network algorithms for low-power AI. That work led me to hardware, where I've since built a pipelined RISC-V core, a predictable last-level cache from a research paper, and a spiking CNN accelerator, and helped a team take a TPU from RTL to GDS.
+          </p>
+          <p>
+            Across these projects, I've learned that a design is only as good as its verification. I write golden models, self-checking testbenches, and co-simulation flows alongside the RTL, not after it.
+          </p>
+          <p>
+            Outside engineering, I enjoy music, playing guitar, drawing, and reading.
+          </p>
+          <a href="/more">Music, art &amp; more ↗</a>
+        </details>
+        <p class="availability">Open to entry-level RTL design, ASIC, and design verification roles in Canada and the US.</p>
+        <div class="actions">
+          <a href="#projects">Explore projects ↓</a>
+          <a href="/resume">View resume ↗</a>
+          <SocialLinks class="sm:hidden" />
+        </div>
+      </section>
     </div>
-
-    <a
-      href="/projects"
-      class="mt-6 inline-flex font-semibold text-accent transition hover:text-accent-hover"
-    >
-      View all projects →
-    </a>
-  </section>
-
-  <!-- RIGHT: About Me -->
-  <section id="about" class="min-w-0">
-    <SectionTitle number="02" title="About Me" />
-
-    <div class="mt-8">
-      <!-- Keep your existing About Me text here -->
-<h2 class="mb-6 text-4xl font-bold text-heading">
-        Engineering at every level.
-      </h2>
-
-
-<div class="space-y-5 text-body leading-7">
-  <p>
-    I'm drawn to the layer where software meets silicon: how an architectural idea becomes RTL, how that RTL is proven correct, and how it finally turns into gates and layout. My main interests are <span class="font-semibold text-heading">computer architecture and digital design</span>.
-  </p>
-
-  <p>
-    I started in research, spending two years in York University's neuromorphics group designing spiking neural network algorithms for low-power AI. That work led me to hardware, where I've since built a pipelined RISC-V core, a predictable last-level cache from a research paper, and a spiking CNN accelerator, and helped a team take a TPU from RTL to GDS.
-  </p>
-
-  <p>
-    Across these projects, I've learned that a design is only as good as its verification. I write golden models, self-checking testbenches, and co-simulation flows alongside the RTL, not after it.
-  </p>
-
-  <p>
-    Outside engineering, I enjoy music, playing guitar, drawing, and reading.
-  </p>
-
-  <div class="flex flex-wrap gap-x-6 gap-y-2 pt-1">
-    <a
-      href="/resume"
-      class="font-semibold text-accent transition hover:text-accent-hover"
-    >
-      View My Resume ↗
-    </a>
-
-    <a
-      href="/more"
-      class="font-semibold text-accent transition hover:text-accent-hover"
-    >
-      More About Me ↗
-    </a>
-  </div>
-
-</div>
+    <div class="bus">
+      <Traces />
+      <Traces reverse />
     </div>
-  </section>
-
-</div>
-
+    <section id="projects" class="chip-panel">
+      <div class="heading">
+        <h2>
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/>
+          </svg>
+          Featured Projects
+        </h2>
+        <a href="/projects">View all projects →</a>
+      </div>
+      <div class="projects">
+        {projects.map(({id, data}) => (
+          <a class="project" href={`/projects/${id}`}>
+            <div class="art"><DieArt id={id} /></div>
+            <div class="copy">
+              <small>{data.category}</small>
+              <h3>{data.title}</h3>
+              {data.status && <span class="text-xs">In progress</span>}
+              <p>{data.description}</p>
+            </div>
+          </a>
+        ))}
+      </div>
+    </section>
   </main>
 </Layout>
+
+<style>
+  .die {
+    --gold: var(--site-accent);
+    padding: 48px max(24px, (100% - 1152px)/2) 72px;
+  }
+  .cores, .bus {
+    display: grid;
+    grid-template-columns: 34% 64px 1fr;
+    align-items: center;
+    justify-items: center;
+  }
+  .bus > :global(:last-child) { grid-column: 3; }
+  .chip-panel { width: 100%; align-self: stretch; }
+  figure img {
+    position: absolute;
+    inset: 13px;
+    width: calc(100% - 26px);
+    height: calc(100% - 26px);
+    object-fit: cover;
+    object-position: center top;
+    border-radius: 3px;
+  }
+  #about { padding: clamp(26px, 3.2vw, 44px); font-size: 17px; line-height: 1.65; }
+  h1, h2, h3 { color: var(--site-heading); font-weight: 700; letter-spacing: -.035em; line-height: 1.15; }
+  h1 { font-size: clamp(42px, 5vw, 68px); margin: 18px 0 6px; letter-spacing: -.055em; }
+  span, svg, a, summary, .label, .role, small { color: var(--gold); }
+  .label, .role, small { font: 600 13px/1.5 ui-monospace, monospace; letter-spacing: .09em; text-transform: uppercase; }
+  .label, .heading, h2, .actions { display: flex; align-items: center; gap: 12px; }
+  .label::after { content: ""; height: 1px; flex: 1; background: #414140; }
+  .role { margin-bottom: 20px; font-size: 15px; letter-spacing: .045em; }
+  details { margin-top: 6px; }
+  summary, .heading a, details a { cursor: pointer; font-size: 14px; font-weight: 600; }
+  summary { list-style: none; width: fit-content; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: " +"; }
+  details[open] summary::after { content: " −"; }
+  details p { margin: 14px 0; }
+  .portrait { width: 100%; align-self: stretch; display: flex; flex-direction: column; }
+  figure { flex: 1; }
+  @media(min-width: 800px) {
+    .cores:has(details[open]) figure { flex: none; aspect-ratio: 2/3; }
+    .cores:has(details[open]) > :global(.sideways) { align-self: start; margin-top: 110px; }
+    /* Continue both pin banks down to the project bus as the bio grows. */
+    .cores:has(details[open]) .portrait::after {
+      content: "";
+      flex: 1;
+      align-self: center;
+      width: 98px;
+      background: repeating-linear-gradient(90deg, #be914d 0 2px, transparent 2px 10px) left / 42px 100% no-repeat,
+                  repeating-linear-gradient(90deg, #be914d 0 2px, transparent 2px 10px) right / 42px 100% no-repeat;
+    }
+  }
+  .availability { position: relative; margin: 18px 0 24px; padding-left: 20px; font-size: 14px; }
+  .availability::before { content: ""; position: absolute; left: 1px; top: 8px; width: 8px; height: 8px; background: #6bdd9f; border-radius: 50%; box-shadow: 0 0 9px #6bdd9f66; }
+  .actions { flex-wrap: wrap; }
+  .actions > a { border-radius: 5px; border: 1px solid #55595d; padding: 11px 19px; color: white; font-size: 15px; font-weight: 600; }
+  .actions > a:first-child { background: var(--gold); color: #18140d; border-color: var(--gold); }
+  .actions > a:hover, .project:hover { border-color: var(--gold); filter: brightness(1.1); }
+  summary:hover, .heading a:hover, details a:hover { text-decoration: underline; }
+  #projects { padding: clamp(22px, 3vw, 36px); }
+  .heading { justify-content: space-between; margin-bottom: 24px; flex-wrap: wrap; }
+  h2 { font-size: 28px; }
+  .projects { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 20px; }
+  .project { border: 1px solid #393d41; background: #1d2023; border-radius: 6px; overflow: hidden; transition: border-color .2s; }
+  .art { background: radial-gradient(#343434 .7px, transparent 1px) center / 12px 12px, #121416; border-bottom: 1px solid #393d41; }
+  .art :global(svg) { width: 100%; height: 160px; }
+  .copy { padding: 20px; }
+  small { font-size: 11px; }
+  h3 { font-size: 22px; margin-top: 7px; }
+  .copy p { color: var(--site-body); font-size: 14px; line-height: 1.6; margin-top: 12px; }
+  @media(max-width: 960px) {
+    .projects { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  }
+  @media(max-width: 799px) {
+    .die { padding: 26px 16px 44px; }
+    .cores, .bus, .projects { grid-template-columns: 100%; }
+    .bus > :global(:last-child) { display: none; }
+    .portrait { width: min(100%, 340px); aspect-ratio: 1.1; }
+    #about { font-size: 16px; padding: 24px; }
+    h1 { font-size: clamp(30px, 9.5vw, 48px); }
+    h2 { font-size: 23px; }
+    .role { font-size: 12px; }
+    .actions > a { font-size: 13px; padding: 10px; }
+  }
+  @media(max-width: 350px) {
+    .actions > a { width: 100%; text-align: center; }
+  }
+</style>

@@ -8,25 +8,81 @@
 
 
 :root {
-  --site-page: #FAF7F2;          /* Warm ivory background */
-  --site-surface: #FFFEFB;       /* Soft white cards */
-  --site-surface-alt: #F2EDE5;   /* Cream section backgrounds */
+  color-scheme: dark;
+  --site-page: #101214;
+  --site-surface: #181b1e;
+  --site-surface-alt: #24272a;
+  --site-heading: #faf8f4;
+  --site-body: #c6c9cc;
+  --site-muted: #a5aaaf;
+  --site-accent: #ffbe61;
+  --site-accent-hover: #ffd391;
+  --site-on-accent: #18140d;
+  --site-border: #33383b;
 
-  --site-heading: #292524;       /* Warm charcoal */
-  --site-body: #57534E;          /* Warm gray */
-  --site-muted: #78716C;
+  /* Preserve the state colors in the engineering diagrams. */
+  --dg-shared-bg: #192c3b; --dg-shared-bd: #477699; --dg-shared-fg: #a5d8ff;
+  --dg-dirty-bg: #362a18;  --dg-dirty-bd: #936d33;  --dg-dirty-fg: #ffcf85;
+  --dg-ok-bg: #162f25;     --dg-ok-bd: #38795c;     --dg-ok-fg: #91e2b7;
+  --dg-warn-bg: #3a211e;   --dg-warn-bd: #995445;   --dg-warn-fg: #ffae99;
+}
 
-  --site-accent: #315C80;        /* Muted steel blue */
-  --site-accent-hover: #244763;
-  --site-on-accent: #FFFFFF;
+body {
+  background-image: radial-gradient(#34373a .8px, transparent 1px);
+  background-size: 18px 18px;
+  background-position: center;
+}
 
-  --site-border: #E7DFD4;        /* Warm beige borders */
+body > footer {
+  background-color: var(--site-page);
+}
 
-  /* Diagram colors (project page diagrams, e.g. ZeroCost-LLC) */
-  --dg-shared-bg: #E6EEF5;  --dg-shared-bd: #A9BFD3;  --dg-shared-fg: #244763;
-  --dg-dirty-bg: #F6EBD3;   --dg-dirty-bd: #D9BE84;   --dg-dirty-fg: #7A5A14;
-  --dg-ok-bg: #E3F0E5;      --dg-ok-bd: #93BF9C;      --dg-ok-fg: #2F6B3D;
-  --dg-warn-bg: #F7E4DD;    --dg-warn-bd: #D9A08C;    --dg-warn-fg: #8E3B23;
+:focus-visible {
+  outline: 2px solid var(--site-accent);
+  outline-offset: 3px;
+}
+
+@layer components {
+  .chip-panel {
+    position: relative;
+    border: 1px solid #56534b;
+    background: var(--site-surface);
+    border-radius: 8px;
+    box-shadow: inset 0 0 0 4px #131517, inset 0 0 0 5px #303235;
+  }
+  .chip-panel::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border: 2px solid #edb96c;
+    border-radius: inherit;
+    pointer-events: none;
+    mask: conic-gradient(at 21px 21px, transparent 75%, black 0) 0 0 / calc(100% - 21px) calc(100% - 21px);
+  }
+
+  .board {
+    max-width: 1200px;
+    margin-inline: auto;
+    padding: 48px 24px 72px;
+    overflow-wrap: anywhere;
+  }
+
+  .board > .chip-panel {
+    padding: clamp(22px, 3.2vw, 44px);
+  }
+
+  .board > .traces {
+    margin-inline: auto;
+  }
+
+  .board > .project-content > h2:first-child {
+    margin-top: 0;
+  }
+
+  @media (max-width: 640px) {
+    .board { padding: 26px 16px 44px; }
+    .board h1 { font-size: clamp(2rem, 9vw, 3rem); }
+  }
 }
 
 /* Tailwind v4 semantic utilities */

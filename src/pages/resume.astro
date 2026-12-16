@@ -1,5 +1,6 @@
 
 ---
+import Traces from "../components/Traces.astro";
 import Layout from "../layouts/Layout.astro";
 import SectionTitle from "../components/SectionTitle.astro";
 
@@ -86,7 +87,7 @@ const projects = [
   title="Resume | Kanwar Pannu"
   description="Resume of Kanwar Pannu, Digital Design Engineer specializing in RTL, computer architecture, and AI hardware."
 >
-  <main class="mx-auto max-w-resume px-6 py-20">
+  <main class="board">
 
     <!-- Breadcrumb -->
     <a
@@ -97,7 +98,7 @@ const projects = [
     </a>
 
     <!-- Hero -->
-    <section class="mb-20 border-b border-border pb-14">
+    <section class="chip-panel">
       <p class="mb-4 font-mono text-sm tracking-widest text-accent">
         RESUME / CURRICULUM VITAE
       </p>
@@ -159,7 +160,8 @@ const projects = [
 
 
 <!-- Experience -->
-<section class="mb-20">
+<Traces />
+<section class="chip-panel">
   <SectionTitle number="01" title="Experience" />
 
   <div class="space-y-12">
@@ -285,7 +287,8 @@ const projects = [
 </section>
 
 <!-- Education -->
-<section class="mb-20">
+<Traces />
+<section class="chip-panel">
   <SectionTitle number="02" title="Education" />
 
   <div class="grid gap-6 md:grid-cols-[1fr_3fr]">
@@ -298,7 +301,7 @@ const projects = [
         src="/images/resume/Logo_York_University.svg.webp"
         alt="York University logo"
         loading="lazy"
-        class="mt-5 w-full max-w-45 p-4 rounded-lg border border-border bg-clear object-contain p-3"
+        class="mt-5 w-full max-w-45 p-4 rounded-lg border border-border bg-white object-contain p-3"
       />
     </div>
 
@@ -315,7 +318,8 @@ const projects = [
 </section>
 
     <!-- Technical Skills -->
-    <section class="mb-20">
+    <Traces />
+<section class="chip-panel">
       <SectionTitle number="03" title="Technical Skills" />
 
       <div class="space-y-8">
@@ -340,7 +344,8 @@ const projects = [
     </section>
 
     <!-- Projects -->
-    <section class="mb-20">
+    <Traces />
+<section class="chip-panel">
       <SectionTitle number="04" title="Selected Engineering Projects" />
 
       <div class="divide-y divide-border">
@@ -406,8 +411,9 @@ const projects = [
     </section>
 
     <!-- Bottom CTA -->
+    <Traces />
     <section
-      class="rounded-xl border border-border bg-surface p-8 text-center md:p-12"
+      class="chip-panel text-center"
     >
       <h2 class="mb-3 text-2xl font-bold text-heading">
         Interested in my work?

@@ -1,0 +1,60 @@
+---
+interface Props { id: string }
+const { id } = Astro.props;
+const cache = id === "zerocost-llc";
+const tensor = id === "tpu";
+const network = id === "cnn-accelerator";
+const range = (n: number) => Array.from({length:n}, (_,i) => i);
+---
+<svg viewBox="-170 -80 340 160" fill="none" stroke="currentColor" stroke-linejoin="round" aria-hidden="true">
+  {id === "eeg-monitoring-system" ? (
+    <path stroke-width="2" d="M-145 0h43l7-10 9 10h10l6 24 10-78 8 90 7-36h12q13-25 24 0h32l7-10 9 10h10l6 24 10-78 8 90 7-36h12q13-25 24 0h30"/>
+  ) : network ? (
+    range(4).map(i => (
+      <g transform={`translate(${i*58-87} 0)`}>
+        {range(4).map(j => (
+          <>
+            {i < 3 && range(4).map(k => <path d={`M0 ${j*30-45} L58 ${k*30-45}`} opacity=".5" />)}
+            <circle cy={j*30-45} r="6" fill="#322719"/>
+          </>
+        ))}
+      </g>
+    ))
+  ) : (
+    <>
+      {range(4).map(i => (
+        <g transform={`scale(${i%2 ? -1 : 1} ${i<2 ? 1 : -1})`}>
+          {range(7).map(j => (
+            <g opacity={.8-j*.08}>
+              <path d={`M${14+j*10} ${42-j*5} l${40+j*3} ${20+j*1.5} h${32+j%3*17}`}/>
+              <circle cx={86+j*13+j%3*17} cy={62-j*3.5} r="2"/>
+            </g>
+          ))}
+        </g>
+      ))}
+      {range(cache ? 3 : 1).map(i => (
+        <g transform={`translate(0 ${cache ? 23-i*18 : 8})`}>
+          <path fill="#392d1c" d="M-83 0l83 41.5L83 0v-10H-83z"/>
+          <path fill="#191915" d="M-83-10l83-41.5L83-10 0 31.5z"/>
+          <path d="M0 31.5v10"/>
+          {range(2).map(s => (
+            <g transform={`scale(${s ? -1 : 1} 1)`}>
+              {range(20).map(k => <path d={`M${4+k*4} ${32-k*2} v5`} opacity=".68"/>)}
+            </g>
+          ))}
+          <g transform="matrix(1 .5 -1 .5 0 -10)">
+            <rect x="-36" y="-36" width="72" height="72" />
+            {tensor ? range(6).map(x => range(6).map(y =>
+              <rect x={-34+x*11.5} y={-34+y*11.5} width="10" height="10" fill="#62431e"/>
+            )) : range(4).map(x => range(2).map(y =>
+              <g transform={`translate(${-33+x*17} ${-33+y*34})`}>
+                <rect width="14" height="31" fill="#47311a"/>
+                {range(7).map(k => <path d={`M2 ${3+k*4}h10`} opacity=".65"/>)}
+              </g>
+            ))}
+          </g>
+        </g>
+      ))}
+    </>
+  )}
+</svg>

@@ -1,5 +1,6 @@
 
 ---
+import Traces from "../../components/Traces.astro";
 import Layout from "../../layouts/Layout.astro";
 import { getCollection, render } from "astro:content";
 import ProjectGallery from "../../components/ProjectGallery.astro";
@@ -59,7 +60,7 @@ const gallery = galleries[project.id] ?? [];
   title={`${project.data.title} | Engineering Portfolio`}
   description={project.data.description}
 >
-  <main class="mx-auto max-w-article px-6 py-10">
+  <main class="board">
 
     <!-- Back navigation -->
     <a
@@ -70,7 +71,7 @@ const gallery = galleries[project.id] ?? [];
     </a>
 
     <!-- Project header -->
-    <header class="mb-4">
+    <header class="chip-panel">
       <div class="mb-4 flex flex-wrap items-center gap-3">
         <p class="font-mono text-sm text-accent">
           {project.data.category}
@@ -131,9 +132,10 @@ const gallery = galleries[project.id] ?? [];
         </div>
       )}
     </header>
+    <Traces />
 
     <!-- Project content -->
-    <article class="project-content border-t border-border pt-0">
+    <article class="project-content chip-panel">
 
       <ProjectGallery images={gallery} />
 
