@@ -7,38 +7,42 @@ const paths = [
   {
     name: "Hit",
     when: "The line is in the cache",
-    states: ["ACTIVE"],
-    note: "Served without leaving ACTIVE",
+    states: ["LOOKUP"],
+    cycles: 5,
   },
   {
     name: "Miss",
     when: "The set has an empty entry or a CRE",
-    states: ["ACTIVE", "READING_MEM", "INSERT", "ACTIVE"],
+    states: ["LOOKUP", "READING_MEM", "INSERT", "LOOKUP"],
     waits: ["READING_MEM"],
+    cycles: 22,
   },
   {
     name: "Miss in a full set",
-    when: "Every entry is shared or dirty",
-    states: ["ACTIVE", "RELOC_ONE", "RELOC_TWO", "RELOC_THREE", "READING_MEM", "INSERT", "ACTIVE"],
+    when: "Every entry is held by a core or dirty",
+    states: ["LOOKUP", "RELOC_ONE", "RELOC_TWO", "RELOC_THREE", "READING_MEM", "INSERT", "LOOKUP"],
     waits: ["READING_MEM"],
-    key: true,
-    note: "Goes to MISS_BUFFER_HIT instead of READING_MEM if the line is in the writeback buffer",
+    cycles: 25,
+    note: "The slowest request there is. A slot is 26 cycles, so it always fits.",
   },
   {
     name: "Writeback buffer hit",
     when: "The missed line is still waiting in the buffer",
-    states: ["ACTIVE", "MISS_BUFFER_HIT", "ACTIVE"],
+    states: ["LOOKUP", "MISS_BUFFER_HIT", "LOOKUP"],
+    cycles: 10,
+    note: "13 cycles if it also needs a relocation",
   },
   {
-    name: "VINV eviction",
-    when: "A dirty line is released and q would break the VINV",
-    states: ["ACTIVE", "WRITE_BUFFER", "ACTIVE"],
-    note: "Goes straight to WRITE_MEM if the buffer is full",
+    name: "Dirty line leaves",
+    when: "Its last core releases it and the VINV has no room",
+    states: ["LOOKUP", "WRITE_BUFFER"],
+    cycles: 6,
+    note: "21 cycles if the buffer is full and the line goes straight to memory",
   },
   {
-    name: "Background drain",
-    when: "The cache is idle and the buffer is not empty",
-    states: ["ACTIVE", "POP_BUFFER", "WRITE_MEM", "ACTIVE"],
+    name: "Drain",
+    when: "The arbiter gives an idle slot to the buffer",
+    states: ["POP_BUFFER", "WRITE_MEM"],
     waits: ["WRITE_MEM"],
   },
 ];
@@ -48,12 +52,12 @@ const isReloc = (s: string) => s.startsWith("RELOC_");
 
 <DiagramFrame
   label="Cache controller"
-  title="The path each request takes through the FSM"
-  caption="Highlighted states are the three relocation cycles. A ⟳ marks a state that waits on main memory."
+  title="What each request does, and how long it takes"
+  caption="LOOKUP stands for four states: ACTIVE, COMPARE, COMBINE and DECIDE. After a fill the request is simply looked up again, and this time it hits. A ⟳ marks a state that waits on main memory. Cycles run from the start of the slot to the answer, with a 10-cycle memory."
 >
   <div class="flex flex-col">
     {paths.map((p) => (
-      <div class={`row grid gap-3 py-4 md:grid-cols-[14rem_1fr] md:gap-6 ${p.key ? "key" : ""}`}>
+      <div class={`row grid gap-3 py-4 md:grid-cols-[14rem_1fr_5.5rem] md:gap-6`}>
         <div>
           <div class="text-sm font-semibold text-heading">{p.name}</div>
           <div class="text-xs leading-5 text-muted">{p.when}</div>
@@ -63,7 +67,7 @@ const isReloc = (s: string) => s.startsWith("RELOC_");
             {p.states.map((s, i) => (
               <>
                 {i > 0 && <span class="sep" aria-hidden="true">→</span>}
-                <span class={`state ${isReloc(s) ? "reloc" : ""} ${s === "ACTIVE" ? "home" : ""}`}>
+                <span class={`state ${isReloc(s) ? "reloc" : ""} ${s === "LOOKUP" ? "home" : ""}`}>
                   {s}{p.waits?.includes(s) && <span class="wait" title="waits on memory"> ⟳</span>}
                 </span>
               </>
@@ -71,6 +75,7 @@ const isReloc = (s: string) => s.startsWith("RELOC_");
           </div>
           {p.note && <div class="mt-2 text-xs leading-5 text-muted">{p.note}</div>}
         </div>
+        <div class="font-mono text-xs text-heading md:text-right">{p.cycles && `${p.cycles} cycles`}</div>
       </div>
     ))}
   </div>

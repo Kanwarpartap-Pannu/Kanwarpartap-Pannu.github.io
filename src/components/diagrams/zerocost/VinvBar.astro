@@ -1,6 +1,6 @@
 ---
-// The Vacancy Invariant shown on the default configuration
-// (LLC_CAP = 8 lines, CORE_COUNT = 2, PRIV_CAP = 2).
+// The Vacancy Invariant shown on a small made-up example, so it fits on
+// screen. The default 8-core configuration has M = N * T = 4,096.
 import DiagramFrame from "../DiagramFrame.astro";
 
 const M = 8;
@@ -19,7 +19,7 @@ const cells = [
 <DiagramFrame
   label="Vacancy Invariant"
   title="Why a clean relocation target always exists"
-  caption={`Shown with the default configuration: M = ${M} lines, N = ${N} cores, T = ${T} lines per private cache. The tag array keeps a counter q of dirty lines that no core holds, and evicts to the writeback buffer before q can break the rule.`}
+  caption={`A small example: M = ${M} lines, N = ${N} cores, T = ${T} lines per private cache. The tag array counts the dirty lines that no core holds. At the limit, a dirty line leaves for the writeback buffer as soon as its last core releases it. The same rule is applied to each tag set.`}
 >
   <div class="mb-5 text-center font-mono text-lg text-heading">
     M − |Q| ≥ N · T

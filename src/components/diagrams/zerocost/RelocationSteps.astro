@@ -14,46 +14,42 @@ const kindLabel: Record<Kind, string> = {
   clean: "clean",
   cre: "CRE",
   victim: "victim",
-  moved: "relocated",
+  moved: "moved",
   empty: "free",
 };
 
 const steps = [
   {
     tag: "Before",
-    state: "ACTIVE",
-    text: "A core misses on line X, which maps to set 0. Every line in set 0 is held by a core or dirty, so evicting any of them would back-invalidate a core.",
-    set0: [w("A", "shared"), w("B", "dirty"), w("V", "shared"), w("C", "shared")],
-    set1: [w("D", "shared"), w("E", "cre"), w("F", "dirty"), w("G", "shared")],
-    temp: "",
-    pointer: "V → (set 0, way 2)",
+    state: "DECIDE",
+    text: "A core misses on line X, which belongs in set 5. Every line there is held by a core or dirty, so evicting one would mean a back-invalidation or a memory write.",
+    from: [w("A", "shared"), w("B", "shared"), w("C", "dirty"), w("D", "shared")],
+    to: [w("E", "shared"), w("F", "shared"), w("G", "dirty"), w("H", "cre")],
+    pointer: "B → (set 5, way 1)",
   },
   {
     tag: "Cycle 1",
     state: "RELOC_ONE",
-    text: "Pick the LRU line V as the victim. Save where its tag lives and copy its data into a temporary register.",
-    set0: [w("A", "shared"), w("B", "dirty"), w("V", "victim"), w("C", "shared")],
-    set1: [w("D", "shared"), w("E", "cre"), w("F", "dirty"), w("G", "shared")],
-    temp: "V",
-    pointer: "V → (set 0, way 2)",
+    text: "Read victim B, chosen by tree LRU, from the data SRAM. Its reverse pointer says where its tag is.",
+    from: [w("A", "shared"), w("B", "victim"), w("C", "dirty"), w("D", "shared")],
+    to: [w("E", "shared"), w("F", "shared"), w("G", "dirty"), w("H", "cre")],
+    pointer: "B → (set 5, way 1)",
   },
   {
     tag: "Cycle 2",
     state: "RELOC_TWO",
-    text: "Write V into the clean relocation entry in set 1. Point V's tag at its new home and the entry's reverse pointer back at V's tag.",
-    set0: [w("A", "shared"), w("B", "dirty"), w("V", "victim"), w("C", "shared")],
-    set1: [w("D", "shared"), w("V", "moved"), w("F", "dirty"), w("G", "shared")],
-    temp: "V",
-    pointer: "V → (set 1, way 1)",
+    text: "Write B into the clean entry in set 9, and update the pointers in both directions.",
+    from: [w("A", "shared"), w("B", "victim"), w("C", "dirty"), w("D", "shared")],
+    to: [w("E", "shared"), w("F", "shared"), w("G", "dirty"), w("B", "moved")],
+    pointer: "B → (set 9, way 3)",
   },
   {
     tag: "Cycle 3",
     state: "RELOC_THREE",
-    text: "Invalidate E's tag. E was clean, so memory already has it and nothing is written back. Free V's old entry so X can be inserted.",
-    set0: [w("A", "shared"), w("B", "dirty"), w("X", "empty"), w("C", "shared")],
-    set1: [w("D", "shared"), w("V", "moved"), w("F", "dirty"), w("G", "shared")],
-    temp: "",
-    pointer: "V → (set 1, way 1)",
+    text: "Drop H's tag. H was clean, so memory already has it. B's old entry is now free for X, and the next relocation will pick a different set if it can.",
+    from: [w("A", "shared"), w("X", "empty"), w("C", "dirty"), w("D", "shared")],
+    to: [w("E", "shared"), w("F", "shared"), w("G", "dirty"), w("B", "moved")],
+    pointer: "B → (set 9, way 3)",
   },
 ];
 
@@ -72,7 +68,7 @@ const legendText: Record<Kind, string> = {
 <DiagramFrame
   label="Relocation, cycle by cycle"
   title="Moving a line between sets in three cycles"
-  caption="Cores keep using V the whole time, because lookups go through V's tag, which now points to set 1. Line E is simply dropped: the next access to it misses and refetches it from memory."
+  caption="The core holding B never notices, because lookups go through B's tag, which now points to set 9. Line H is simply dropped: the next access to it misses and refetches it from memory."
 >
   <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
     {steps.map((s, i) => (
@@ -82,7 +78,7 @@ const legendText: Record<Kind, string> = {
           <div class="font-mono text-[11px] text-muted">{s.state}</div>
         </div>
 
-        {[["Set 0", s.set0], ["Set 1", s.set1]].map(([name, ways]) => (
+        {[["Set 5", s.from], ["Set 9", s.to]].map(([name, ways]) => (
           <div class="mb-2">
             <div class="mb-1 font-mono text-[11px] text-muted">{name as string}</div>
             <div class="grid grid-cols-4 gap-1.5">
@@ -97,7 +93,6 @@ const legendText: Record<Kind, string> = {
         ))}
 
         <div class="mt-1 mb-3 flex flex-wrap gap-1.5 font-mono text-[11px]">
-          <span class="chip">temp: {s.temp || "–"}</span>
           <span class="chip">tag {s.pointer}</span>
         </div>
 

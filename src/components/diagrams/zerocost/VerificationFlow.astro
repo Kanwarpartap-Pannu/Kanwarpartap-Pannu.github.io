@@ -11,22 +11,22 @@ const stages = [
   {
     name: "Golden model",
     file: "golden_model.py",
-    text: "Models each core's private cache and a shadow copy of memory to build a legal request stream.",
-  },
-  {
-    name: "Stimulus",
-    file: "rand_*.x",
-    text: "Memory image, about 10,000 requests, and the expected line for each one.",
+    text: "Models each core's private cache to build a separate, legal request stream for every core.",
   },
   {
     name: "Testbench + RTL",
     file: "cache_tb.sv",
-    text: "Issues a request every cycle the cache isn't stalled.",
+    text: "Drives all cores at once: 5,000 requests each, 40,000 with 8 cores. Stops if any request exceeds the latency bound.",
+  },
+  {
+    name: "Assertions",
+    file: "inside the RTL",
+    text: "Check the rules of relocation, the VINV, lookup and slot length on every cycle.",
   },
   {
     name: "Check",
-    file: "every LOAD",
-    text: "Compared with the expected line. A mismatch stops the run with a full waveform.",
+    file: "golden_model.py --check",
+    text: "Replays the trace: every LOAD against a shadow memory, and every slot against a model of the schedule.",
     key: true,
   },
 ];
@@ -35,7 +35,7 @@ const stages = [
 <DiagramFrame
   label="Verification"
   title="From a random seed to a checked result"
-  caption="The golden model doesn't model sets, ways or relocation at all. The correct value of a line depends only on its address, so however the hardware shuffles lines around, every load has one right answer."
+  caption="The golden model knows nothing about sets, ways or relocation. Loads are checked after the run, in the order the arbiter served them, so however the hardware shuffles lines around, every load has one right answer."
 >
   <div class="flex flex-col items-stretch gap-2 lg:flex-row lg:items-stretch">
     {stages.map((s, i) => (
@@ -59,7 +59,7 @@ const stages = [
     <span class="font-mono text-lg leading-6 text-accent" aria-hidden="true">↺</span>
     <div class="text-xs leading-5 text-body">
       <span class="font-semibold text-heading">regress.py</span> repeats this for as many seeds as you ask for. It builds
-      the simulator once and reruns only the binary, saves the log, stimulus and waveform of every failing seed to its
+      the simulator once and reruns only the binary, saves the log, stimulus, trace and waveform of every failing seed to its
       own folder, and writes a pass/fail summary.
     </div>
   </div>

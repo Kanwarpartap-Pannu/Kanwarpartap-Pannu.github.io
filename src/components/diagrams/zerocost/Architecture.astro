@@ -6,18 +6,18 @@ const modules = [
   {
     name: "Tag Array",
     file: "tag_array.sv",
-    points: ["2× tag entries per set", "Sharers and LRU", "Relocation pointers", "VINV counter q"],
+    points: ["One tag per cache line, in SRAM", "Shaped like the private caches", "Sharers, tree LRU, pointers", "Relocation and VINV counters"],
     key: true,
   },
   {
     name: "Data Array",
     file: "data_array.sv",
-    points: ["Cache line storage", "Reverse pointer to each line's tag", "Clean relocation entry flags"],
+    points: ["Cache lines in single-port SRAM", "Shape doesn't depend on core count"],
   },
   {
     name: "Writeback Buffer",
     file: "writeback_buffer.sv",
-    points: ["FIFO of evicted dirty lines", "Searchable by address", "Drains while the cache is idle"],
+    points: ["FIFO of evicted dirty lines", "Searchable by address", "Drains in idle slots"],
   },
   {
     name: "Memory Controller",
@@ -29,8 +29,8 @@ const modules = [
 
 <DiagramFrame
   label="Architecture"
-  title="Six modules, one controller in charge"
-  caption="The cache controller sequences every request. Tags and data are kept in separate arrays linked by pointers in both directions, which is what lets a line change sets without changing how cores look it up."
+  title="An arbiter on top, one controller underneath"
+  caption="The arbiter decides whose request runs, and the cache controller carries it out. Tags and data are kept in separate arrays linked by pointers in both directions, which is what lets a line change sets without changing how cores look it up."
 >
   <div class="flex flex-col items-center">
     <div class="ext w-full max-w-lg rounded-xl border px-5 py-3 text-center">
@@ -38,14 +38,22 @@ const modules = [
       <div class="font-mono text-[11px] text-muted">LOAD · STORE · EVICT · WRITEBACK</div>
     </div>
 
-    <div class="link"><span>request ↓ &nbsp;·&nbsp; ↑ data, stall</span></div>
+    <div class="link"><span>one request line per core ↓ &nbsp;·&nbsp; ↑ data, stall</span></div>
 
     <div class="llc w-full rounded-2xl border-2 border-dashed p-4 sm:p-6">
       <div class="mb-4 font-mono text-xs tracking-wide text-accent uppercase">ZeroCost-LLC</div>
 
+      <div class="arb mx-auto max-w-lg rounded-xl border px-5 py-4 text-center">
+        <div class="font-semibold text-heading">TDM Arbiter</div>
+        <div class="text-xs text-body">Fixed time slots: serve one core, or drain one writeback</div>
+        <div class="mt-1 font-mono text-[11px] text-muted">tdm_arbiter.sv</div>
+      </div>
+
+      <div class="link"><span>registered request</span></div>
+
       <div class="mx-auto max-w-lg rounded-xl bg-accent px-5 py-4 text-center text-on-accent">
         <div class="font-semibold">Cache Controller</div>
-        <div class="text-xs opacity-85">10-state FSM: hit, miss, relocate, evict, drain</div>
+        <div class="text-xs opacity-85">13-state FSM: look up, relocate, fill, evict, drain</div>
         <div class="mt-1 font-mono text-[11px] opacity-70">cache_controller.sv</div>
       </div>
 
@@ -76,6 +84,7 @@ const modules = [
 <style>
   .ext { border-color: var(--site-border); background: var(--site-page); }
   .llc { border-color: color-mix(in srgb, var(--site-accent) 35%, transparent); background: var(--site-page); }
+  .arb { border-color: var(--dg-ok-bd); background: var(--dg-ok-bg); }
   .mod { border-color: var(--site-border); background: var(--site-surface); }
   .mod.key { border-color: var(--dg-shared-bd); background: var(--dg-shared-bg); }
 

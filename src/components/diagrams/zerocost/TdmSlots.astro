@@ -1,0 +1,71 @@
+---
+// How the TDM arbiter shares the cache (rtl/tdm_arbiter.sv), drawn for four
+// cores. The bound is (CORE_COUNT + 1) x SLOT_WIDTH, with SLOT_WIDTH = 26.
+import DiagramFrame from "../DiagramFrame.astro";
+
+const SLOT = 26;
+
+const slots = [
+  { owner: "Core 0", use: "serves Core 0", kind: "own" },
+  { owner: "Core 1", use: "serves Core 1", kind: "own" },
+  { owner: "Core 2", use: "idle: passed to Core 0", kind: "pass" },
+  { owner: "Core 3", use: "serves Core 3", kind: "own" },
+  { owner: "Core 0", use: "serves Core 0", kind: "own" },
+  { owner: "Core 1", use: "idle: drains one writeback", kind: "drain" },
+];
+
+const bounds = [2, 4, 8].map((n) => ({ n, cycles: (n + 1) * SLOT }));
+
+const wait = [
+  { text: "The slot already running", size: "1 slot" },
+  { text: "Every other core's slot", size: "N − 1 slots" },
+  { text: "The core's own slot", size: "1 slot" },
+];
+---
+
+<DiagramFrame
+  label="Time-division multiplexing"
+  title="Every core gets its own slot, whatever the others do"
+  caption={`Shown with four cores. A slot is ${SLOT} cycles, enough for the slowest request (25 cycles with a 10-cycle memory). Only slots that would sit idle are given away, so a core never loses its own turn.`}
+>
+  <div class="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-6">
+    {slots.map((s) => (
+      <div class={`slot ${s.kind} rounded-lg border p-3`}>
+        <div class="font-mono text-[11px] text-muted">{s.owner}'s slot</div>
+        <div class="use mt-1 text-xs leading-5 font-semibold">{s.use}</div>
+      </div>
+    ))}
+  </div>
+
+  <div class="mt-7 grid gap-6 md:grid-cols-2">
+    <div>
+      <div class="mb-3 text-sm font-semibold text-heading">The longest a request can wait</div>
+      {wait.map((w) => (
+        <div class="line flex items-baseline justify-between gap-4 py-2 text-sm">
+          <span class="text-body">{w.text}</span>
+          <span class="font-mono text-xs whitespace-nowrap text-heading">{w.size}</span>
+        </div>
+      ))}
+    </div>
+    <div>
+      <div class="mb-3 text-sm font-semibold text-heading">Guaranteed bound, (N + 1) × {SLOT} cycles</div>
+      {bounds.map((b) => (
+        <div class="line flex items-baseline justify-between gap-4 py-2 text-sm">
+          <span class="text-body">{b.n} cores</span>
+          <span class="font-mono text-xs whitespace-nowrap text-heading">{b.cycles} cycles</span>
+        </div>
+      ))}
+    </div>
+  </div>
+</DiagramFrame>
+
+<style>
+  .slot { border-color: var(--site-border); background: var(--site-page); }
+  .slot.own { border-color: var(--dg-shared-bd); background: var(--dg-shared-bg); }
+  .slot.own .use { color: var(--dg-shared-fg); }
+  .slot.pass { border-color: var(--dg-ok-bd); background: var(--dg-ok-bg); }
+  .slot.pass .use { color: var(--dg-ok-fg); }
+  .slot.drain { border-color: var(--dg-dirty-bd); background: var(--dg-dirty-bg); }
+  .slot.drain .use { color: var(--dg-dirty-fg); }
+  .line { border-top: 1px solid var(--site-border); }
+</style>

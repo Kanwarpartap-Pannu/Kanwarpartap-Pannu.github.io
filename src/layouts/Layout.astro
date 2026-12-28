@@ -8,12 +8,15 @@ interface Props {
   title: string;
   description?: string;
   image?: string;
+  /** Keep the page out of search results (used by the unlisted & More pages) */
+  noindex?: boolean;
 }
 
 const {
   title,
   description = "Computer engineering portfolio",
   image = "/og-image.png",
+  noindex = false,
 } = Astro.props;
 
 // Absolute URLs for link previews (LinkedIn, Slack, iMessage, etc.)
@@ -28,6 +31,7 @@ const imageUrl = new URL(image, Astro.site);
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
     <title>{title}</title>
+    {noindex && <meta name="robots" content="noindex" />}
 
     <!-- Tab and home-screen icons ("KP") -->
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />

@@ -1,14 +1,16 @@
 ---
 title: "ZeroCost-LLC"
-description: "A shared last-level cache in SystemVerilog that never back-invalidates a core. It moves would-be victims to another set in a fixed three cycles, keeping memory timing predictable for safety-critical multicore systems."
+description: "A shared last-level cache in SystemVerilog for safety-critical multicore systems. Cores take turns in fixed time slots, and lines are moved instead of evicted from under a core, so every request has a guaranteed worst-case latency."
 category: "Computer Architecture"
 date: 2026-10-01
 tags:
   - SystemVerilog
   - Cache Design
+  - TDM Arbitration
   - Verilator
   - Python Golden Model
   - Constrained-Random Verification
+  - Yosys
 featured: true
 github: "https://github.com/Kanwarpartap-Pannu/ZeroCost-LLC"
 image: "/images/zerocost-llc/zcllc_component_diagram.jpg"
@@ -18,6 +20,7 @@ status: in-progress
 
 import Architecture from "../../components/diagrams/zerocost/Architecture.astro";
 import InclusionCompare from "../../components/diagrams/zerocost/InclusionCompare.astro";
+import TdmSlots from "../../components/diagrams/zerocost/TdmSlots.astro";
 import VinvBar from "../../components/diagrams/zerocost/VinvBar.astro";
 import RelocationSteps from "../../components/diagrams/zerocost/RelocationSteps.astro";
 import RequestPaths from "../../components/diagrams/zerocost/RequestPaths.astro";
@@ -25,35 +28,52 @@ import VerificationFlow from "../../components/diagrams/zerocost/VerificationFlo
 
 ## At a Glance
 
-- **What it is:** a parameterizable, inclusive shared last-level cache (LLC) written from scratch in SystemVerilog. It is based on the ACM TECS 2024 paper *High Performance and Predictable Shared Last-Level Cache for Safety-Critical Systems* (Wu, Kaushik and Patel).
-- **The key result:** zero inclusion victims. Lines that would normally be evicted from under a core are **relocated in a fixed three cycles** instead.
-- **What I built:** six RTL modules, including a 10-state cache controller FSM, decoupled tag and data arrays, a searchable writeback buffer and a memory controller.
-- **How it's verified:** a Python golden model generates about 10,000 legal requests per run, a self-checking testbench checks every load, and a regression runner sweeps many random seeds and saves a waveform for each failure.
+- **What it is:** a parameterizable, inclusive shared last-level cache (LLC) in SystemVerilog. It is based on the ACM TECS 2024 paper *High Performance and Predictable Shared Last-Level Cache for Safety-Critical Systems* (Wu, Kaushik and Patel).
+- **The key result:** no core ever loses a line because of another core. Lines that would normally be evicted are **relocated in three cycles** instead, and every request is answered within a fixed limit: **234 cycles with 8 cores**.
+- **What's inside:** a time-slot arbiter, a 13-state cache controller, separate tag and data arrays built on single-port SRAMs, a searchable writeback buffer and a memory controller.
+- **How it's verified:** random traffic from every core at once, 40,000 requests per run in the 8-core configuration, checked against a Python golden model, a hard latency limit and assertions inside the RTL.
 
 ## The Problem
 
 In a multicore chip, each core has a small private cache, and all cores share a larger **last-level cache**. In an *inclusive* LLC, every line a core holds must also be in the LLC. This makes coherence simpler, but it has a hidden cost.
 
-When the LLC is full and has to evict a line that some core is still using, it must first send a **back-invalidation** to remove that line from the core's private cache. The core loses data it was relying on, and it pays a memory penalty that is hard to predict.
+Take 8 cores with 4-way private caches and a 4-way LLC. The cores can hold **32 lines** that all belong to the same LLC set, but that set only has room for **4**. When it is full and another request arrives, a line has to go. If a core still holds that line, the LLC must first send a **back-invalidation** to take it away, and the wait depends on what the other cores are doing.
 
-For phones and laptops, that is a minor slowdown. For **safety-critical systems**, such as automotive, avionics and medical devices, engineers must prove a **worst-case execution time**. Unpredictable back-invalidations make that bound loose or impossible to prove. The usual workaround is to split the cache into one partition per core, which wastes capacity.
+For phones and laptops, that is a minor slowdown. For **safety-critical systems**, such as automotive, avionics and medical devices, engineers must prove a **worst-case execution time**, and back-invalidations make that limit very loose or impossible to prove.
 
 <InclusionCompare />
 
+The paper shows how much this matters. These are its worst-case latencies, in cycles:
+
+| Design | 2 cores | 4 cores | 8 cores |
+|---|---|---|---|
+| Ordinary inclusive LLC (longest observed, no guarantee) | 1,114 | 3,316 | 24,166 |
+| Relocation without a clean destination (guaranteed) | 1,152 | 3,200 | 10,368 |
+| **ZCLLC, the approach used here (guaranteed)** | **640** | **1,152** | **2,176** |
+
+These are the paper's own numbers, with 128-cycle slots. The 234 cycles above are for this RTL, with 26-cycle slots and a faster simulated memory, and count a single request, so the two can't be compared directly.
+
 ## The Solution
 
-ZeroCost-LLC keeps the cache **fully shared** and **inclusive**, and removes back-invalidations completely with two mechanisms:
+ZeroCost-LLC keeps the cache **fully shared** and **inclusive**, and makes its timing predictable with three mechanisms:
 
-- **Relocation.** When a set is full, the victim line isn't evicted. It moves to a *Clean Relocation Entry* (CRE) in another set, and its tag is updated to point to the new `(set, way)`. Cores keep accessing the line as if nothing happened. This always takes **exactly three cycles**.
-- **Vacancy Invariant (VINV).** A rule enforced in hardware that guarantees a clean destination always exists. It limits how many dirty lines that no core holds can stay in the LLC. When a writeback would break the rule, that line is sent to the writeback buffer instead.
+- **Time slots.** An arbiter gives every core its own fixed slot in turn, so one core's traffic can't delay another beyond a known limit.
+- **Relocation.** When a set is full, the victim isn't evicted. It moves to an empty or clean entry in another set, and its tag is updated to point there. This always takes **three cycles**.
+- **Vacancy Invariant (VINV).** A rule enforced in hardware that guarantees such an entry always exists, so a miss never has to wait for a memory write first.
+
+Together they make sure that every request finishes inside a single slot.
+
+### Sharing the cache
+
+<TdmSlots />
+
+### Always having somewhere to move a line
 
 <VinvBar />
 
-Together, these mechanisms turn an unbounded penalty into a **small, bounded cost** that can be included in a timing proof.
-
 ## How a Relocation Works
 
-The cache controller moves a line between sets in three cycles. Here is the example from the repository's [relocation walkthrough](https://github.com/Kanwarpartap-Pannu/ZeroCost-LLC/blob/main/docs/relocation_flow.md): line X misses in a full set 0, so the victim V moves to set 1.
+Line X misses, and its home, set 5, is full. Victim B moves to set 9, where a clean line can be overwritten.
 
 <RelocationSteps />
 
@@ -63,40 +83,46 @@ The cache controller moves a line between sets in three cycles. Here is the exam
 
 Design decisions worth noting:
 
-- **Decoupled tag and data arrays.** Each set has **twice as many tag entries as data ways**. Tags point forward to wherever their data lives, and data entries point back to their tag. This is what lets a line move to another set without changing how it is looked up.
-- **Searchable writeback buffer.** Evicted dirty lines don't stall the cache. They are queued in a FIFO that drains to memory in the background while the cache is idle. A miss that hits in the buffer is served from there, which skips a trip to main memory.
-- **Fully parameterized.** Cache size, block size, associativity, core count, private cache capacity, memory depth and memory delay can all be set from the `Makefile`.
-- **Standard cache policies.** LRU replacement, write-back and write-allocate, and the full set of Load, Store, Evict and Writeback requests.
+- **Separate tag and data arrays.** Tags point to wherever their data lives, and data entries point back to their tag. This is what lets a line move to another set without changing how it is looked up.
+- **A tag array shaped like the private caches.** There is one tag for every line in the LLC, arranged in the same sets as the cores' own caches. In the 8-core configuration that is 128 sets of 32 tags, next to a data array of 1,024 sets of 4 ways.
+- **A pipelined lookup.** Comparing 32 tags and combining the results in one cycle makes a long path, so a lookup is split into four: read, compare, combine, decide.
+- **SRAM where it counts.** Tags, pointers, sharers, LRU and data sit in single-port SRAMs. Only the state bits are flip-flops.
+- **Tree LRU and round-robin destinations.** The victim is picked with tree LRU, and relocations take turns between the sets that have room.
+- **Idle slots do useful work.** A slot nobody needs goes to another waiting core, or writes one evicted line back to memory. If both want it, they alternate.
 
 <RequestPaths />
 
 ## Verification
 
-A cache that moves lines between sets is easy to get subtly wrong. Verification was built as a pipeline that finds bugs automatically and makes every failure reproducible.
+A cache that moves lines between sets is easy to get subtly wrong. Verification is built as a pipeline that finds bugs automatically and makes every failure reproducible.
 
 <VerificationFlow />
 
-- **Python golden model.** Generates a random but *legal* stream of requests by modelling each core's private cache, so a core only stores lines it doesn't hold and only writes back lines it holds dirty. It also keeps a shadow copy of memory, so the correct value of every line is always known.
-- **Self-checking SystemVerilog testbench.** Compares **every load** against the golden model and stops on the first mismatch with a full VCD waveform.
-- **Multi-seed regression runner.** Sweeps random seeds and keeps everything needed to replay each failure.
-- **Invariant-driven debugging.** Failures are traced against properties that must always hold. For example: the VINV counter matches the real number of dirty, unshared lines, a CRE is never dirty, and a relocation never overwrites dirty data.
+- **Python golden model.** Generates a random but *legal* stream for each core by modelling its private cache, so a core only writes back lines it really holds dirty. Afterwards it checks every load, and every decision the arbiter made.
+- **Self-checking testbench.** Drives all cores independently and stops the run if a request ever waits longer than the guaranteed limit.
+- **Assertions in the RTL.** Check, for example, that a relocation never overwrites dirty data, that its destination really has room, and that no request overruns its slot.
+- **Several configurations.** The full 8-core setup, plus tiny ones with only 16 lines, where rare corner cases come up constantly.
 
-Bugs found this way were tracked down in GTKWave and fixed. The [verification guide](https://github.com/Kanwarpartap-Pannu/ZeroCost-LLC/blob/main/docs/verification.md) documents the full flow and a step-by-step method for debugging a failing seed.
+**Synthesis.** The design goes through Yosys, with flows for iCE40 FPGAs and GF180MCU standard cells. An early iCE40 run on a very small configuration showed the arbiter's request select and the tag lookup sitting together in one 20-level path. Both now end in registers. The current version hasn't been re-measured yet.
 
-**Tools:** SystemVerilog · Verilator 5 · GTKWave · Python 3 · Make
+**Tools:** SystemVerilog · Verilator 5 · GTKWave · Yosys · sv2v · Python 3 · Make
 
 ## What's Next
 
-- **UVM testbench.** The agent, driver, monitor, sequencer and scoreboard are written, and the environment is being completed.
 - **Directed tests and functional coverage** of every FSM state and relocation path.
-- **Cache banking** and FIFO request and response buffers, to improve throughput.
+- **A UVM testbench.**
+- **Cache banking** and a parameterizable tag lookup width.
+
+## How It Was Built
+
+I wrote the original RTL (the cache controller, the tag array with relocation and the VINV, the data array, the writeback buffer and the memory) and made the design decisions. I used Claude as an assistant for later RTL changes made at my direction, the Python verification scripts, the multi-core testbench, the synthesis scripts and the documentation. The repository's README has the details.
 
 ## Explore the Repository
 
 The GitHub repository has the full RTL and testbench, plus documentation for each part of the design:
 
-- [Relocation flow](https://github.com/Kanwarpartap-Pannu/ZeroCost-LLC/blob/main/docs/relocation_flow.md): a cycle-by-cycle walkthrough and the reasoning behind the VINV.
-- [Cache controller FSM](https://github.com/Kanwarpartap-Pannu/ZeroCost-LLC/blob/main/docs/states.md): what each of the 10 states does.
+- [Relocation flow](https://github.com/Kanwarpartap-Pannu/ZeroCost-LLC/blob/main/docs/relocation_flow.md): a cycle-by-cycle walkthrough and why the VINV works.
+- [Cache controller FSM](https://github.com/Kanwarpartap-Pannu/ZeroCost-LLC/blob/main/docs/states.md): what each state does.
 - [Tag Array](https://github.com/Kanwarpartap-Pannu/ZeroCost-LLC/blob/main/docs/modules/Tag_Array.md), [Data Array](https://github.com/Kanwarpartap-Pannu/ZeroCost-LLC/blob/main/docs/modules/Data_Array.md) and [Writeback Buffer](https://github.com/Kanwarpartap-Pannu/ZeroCost-LLC/blob/main/docs/modules/Writeback_Buffer.md) module documentation.
 - [Verification guide](https://github.com/Kanwarpartap-Pannu/ZeroCost-LLC/blob/main/docs/verification.md): the golden model, testbench and regression flow.
 
