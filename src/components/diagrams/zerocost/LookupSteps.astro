@@ -1,0 +1,28 @@
+---
+// The four lookup cycles. Drawn from docs/why_relocation.md in the ZeroCost-LLC repository.
+import DiagramFrame from "../DiagramFrame.astro";
+
+const steps = [
+  { state: "ACTIVE", text: "Read 32 tags from the SRAM" },
+  { state: "COMPARE", text: "32 compares, side by side", out: "32 match bits in registers" },
+  { state: "COMBINE", text: "OR tree: is it a hit, and which entry?", out: "Set and way in registers" },
+  { state: "DECIDE", text: "Hit, miss or relocate" },
+];
+---
+
+<DiagramFrame label="Tag lookup" title="Compare and combine in different clock cycles">
+  <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    {steps.map((s, i) => (
+      <div class="step rounded-xl border p-4">
+        <div class="font-mono text-[11px] text-muted">Cycle {i + 1}</div>
+        <div class="mt-1 font-mono text-sm font-bold text-heading">{s.state}</div>
+        <div class="mt-2 text-sm leading-6 text-body">{s.text}</div>
+        {s.out && <div class="mt-2 text-xs leading-5 text-accent">→ {s.out}</div>}
+      </div>
+    ))}
+  </div>
+</DiagramFrame>
+
+<style>
+  .step { border-color: var(--site-border); background: var(--site-page); }
+</style>

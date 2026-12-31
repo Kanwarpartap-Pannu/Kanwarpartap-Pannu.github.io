@@ -37,7 +37,7 @@ const projects = [
   {
     name: "ZeroCost-LLC",
     description:
-      "Designed a parameterizable inclusive shared last-level cache that eliminates back-invalidations by relocating victim lines in a fixed three cycles, with a searchable writeback buffer. Verified with a Python golden model, a self-checking testbench and multi-seed random regression.",
+      "Designed an inclusive shared last-level cache for 8 cores that eliminates back-invalidations by relocating victim lines in a fixed three cycles. Cores take turns in fixed time slots, so every request is answered within 234 cycles. Verified with a Python golden model, a self-checking testbench and multi-seed random regression.",
     tags: ["SystemVerilog", "Cache Architecture", "Verilator"],
     github: "https://github.com/Kanwarpartap-Pannu/ZeroCost-LLC",
     portfolio: "/projects/zerocost-llc",

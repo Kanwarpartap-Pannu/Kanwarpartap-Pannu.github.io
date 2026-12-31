@@ -18,112 +18,159 @@ highlight: true
 status: in-progress
 ---
 
-import Architecture from "../../components/diagrams/zerocost/Architecture.astro";
-import InclusionCompare from "../../components/diagrams/zerocost/InclusionCompare.astro";
-import TdmSlots from "../../components/diagrams/zerocost/TdmSlots.astro";
-import VinvBar from "../../components/diagrams/zerocost/VinvBar.astro";
+import FullSet from "../../components/diagrams/zerocost/FullSet.astro";
 import RelocationSteps from "../../components/diagrams/zerocost/RelocationSteps.astro";
-import RequestPaths from "../../components/diagrams/zerocost/RequestPaths.astro";
-import VerificationFlow from "../../components/diagrams/zerocost/VerificationFlow.astro";
+import WideVsNarrow from "../../components/diagrams/zerocost/WideVsNarrow.astro";
+import LookupSteps from "../../components/diagrams/zerocost/LookupSteps.astro";
 
-## At a Glance
+This page explains the problem ZCLLC solves, the two ways to solve it, and what the chosen one costs. For the cycle-by-cycle mechanism, see [Relocation Flow](https://github.com/Kanwarpartap-Pannu/ZeroCost-LLC/blob/main/docs/relocation_flow.md).
 
-- **What it is:** a parameterizable, inclusive shared last-level cache (LLC) in SystemVerilog. It is based on the ACM TECS 2024 paper *High Performance and Predictable Shared Last-Level Cache for Safety-Critical Systems* (Wu, Kaushik and Patel).
-- **The key result:** no core ever loses a line because of another core. Lines that would normally be evicted are **relocated in three cycles** instead, and every request is answered within a fixed limit: **234 cycles with 8 cores**.
-- **What's inside:** a time-slot arbiter, a 13-state cache controller, separate tag and data arrays built on single-port SRAMs, a searchable writeback buffer and a memory controller.
-- **How it's verified:** random traffic from every core at once, 40,000 requests per run in the 8-core configuration, checked against a Python golden model, a hard latency limit and assertions inside the RTL.
+Numbers marked **[paper]** come from Wu, Kaushik and Patel, [*High Performance and Predictable Shared Last-level Cache for Safety-Critical Systems*](https://doi.org/10.1145/3687308), ACM TECS 23(6), 2024. Numbers marked **[ours]** were measured on this RTL.
 
-## The Problem
+## The example system
 
-In a multicore chip, each core has a small private cache, and all cores share a larger **last-level cache**. In an *inclusive* LLC, every line a core holds must also be in the LLC. This makes coherence simpler, but it has a hidden cost.
+| | Shape | Lines |
+|---|---|---:|
+| Private caches | 8 cores, each 128 sets × 4 ways | 8 × 512 = 4,096 |
+| LLC data array | 1,024 sets × 4 ways | 4,096 |
 
-Take 8 cores with 4-way private caches and a 4-way LLC. The cores can hold **32 lines** that all belong to the same LLC set, but that set only has room for **4**. When it is full and another request arrives, a line has to go. If a core still holds that line, the LLC must first send a **back-invalidation** to take it away, and the wait depends on what the other cores are doing.
+This is `CONFIG=paper`. Two rules apply:
 
-For phones and laptops, that is a minor slowdown. For **safety-critical systems**, such as automotive, avionics and medical devices, engineers must prove a **worst-case execution time**, and back-invalidations make that limit very loose or impossible to prove.
+- **The LLC is inclusive.** Every line in a private cache must also be in the LLC, so the LLC needs at least 4,096 lines.
+- **Cores take turns.** Time is cut into fixed slots, and each slot is long enough for one main memory access. A core's request is served in its own slot, and the line is placed in the LLC and in that core's private cache.
 
-<InclusionCompare />
+## The problem: a full set
 
-The paper shows how much this matters. These are its worst-case latencies, in cycles:
+Many lines compete for the same LLC set. The 8 cores can hold 8 × 4 = **32 lines** that all belong to one LLC set, but that set has only **4 ways**. Sooner or later a request finds its set full, and a line has to make room.
 
-| Design | 2 cores | 4 cores | 8 cores |
-|---|---|---|---|
-| Ordinary inclusive LLC (longest observed, no guarantee) | 1,114 | 3,316 | 24,166 |
-| Relocation without a clean destination (guaranteed) | 1,152 | 3,200 | 10,368 |
-| **ZCLLC, the approach used here (guaranteed)** | **640** | **1,152** | **2,176** |
+<FullSet />
 
-These are the paper's own numbers, with 128-cycle slots. The 234 cycles above are for this RTL, with 26-cycle slots and a faster simulated memory, and count a single request, so the two can't be compared directly.
+If a core still holds the victim, the LLC can't simply drop it, because that would break inclusion. It must first tell every core that holds the line to give it up. This is a **back-invalidation**, and the line is an **inclusion victim**.
 
-## The Solution
+This makes the delay hard to predict:
 
-ZeroCost-LLC keeps the cache **fully shared** and **inclusive**, and makes its timing predictable with three mechanisms:
+- A core may hold the line dirty. Its data then has to be written back, which takes a slot.
+- That core has to wait for its own turn to do so.
+- Other cores' requests can cause more back-invalidations in the meantime.
 
-- **Time slots.** An arbiter gives every core its own fixed slot in turn, so one core's traffic can't delay another beyond a known limit.
-- **Relocation.** When a set is full, the victim isn't evicted. It moves to an empty or clean entry in another set, and its tag is updated to point there. This always takes **three cycles**.
-- **Vacancy Invariant (VINV).** A rule enforced in hardware that guarantees such an entry always exists, so a miss never has to wait for a memory write first.
+## What it does to the worst case
 
-Together they make sure that every request finishes inside a single slot.
+The **worst-case latency (WCL)** is the longest a request can take. The paper compares three designs, for `N` cores and a slot of `SW` cycles **[paper, sections 4 and 7.3]**:
 
-### Sharing the cache
+| Design | Back-invalidations | Memory updates in the way | WCL grows with |
+|---|---:|---:|---|
+| **ROC:** inclusive LLC that serves requests in order | (N−1)² | N−1 | N³ |
+| **ZIV + ROC:** also relocates | 0 | N−1 | N² |
+| **ZCLLC:** also keeps the destination clean | **0** | **0** | **N** |
 
-<TdmSlots />
+Where the growth comes from:
 
-### Always having somewhere to move a line
+- **N³:** about N² back-invalidations can be waiting ahead of a request, and each can take a full round of N slots.
+- **N²:** relocation removes the back-invalidations. But if the destination holds a dirty line, that line must be written to memory first, which uses up the slot. Up to N queued requests can each do this, at up to N slots each.
+- **N:** if the destination is always clean, the move and the memory read fit in one slot. The request only waits for its turn.
 
-<VinvBar />
+For ZCLLC the bound is
 
-## How a Relocation Works
+<p class="formula">WCL = (2N + 1) · SW</p>
 
-Line X misses, and its home, set 5, is full. Victim B moves to set 9, where a clean line can be overwritten.
+We read the `2N` as two rounds of waiting: one to write back the core's own old line, and one to fetch the new one. The last `SW` is the slot that does the work. With 8 cores and 128-cycle slots, that is 17 × 128 = **2,176 cycles**.
+
+| Worst case in cycles **[paper, table 4]** | 2 cores | 4 cores | 8 cores |
+|---|---:|---:|---:|
+| Ordinary inclusive LLC, longest *observed* (no guaranteed bound) | 1,114 | 3,316 | 24,166 |
+| ZIV + ROC, bound | 1,152 | 3,200 | 10,368 |
+| **ZCLLC, bound** | **640** | **1,152** | **2,176** |
+
+With 8 cores, ZCLLC's *guaranteed* limit is about 11 times lower than the longest delay *seen* in the ordinary LLC. From 4 to 8 cores its bound does not even double, while the ZIV + ROC bound more than triples.
+
+> **Two inconsistencies in the paper.** Its text (section 8.1) gives 840, 3,566 and 18,824 cycles for the ordinary LLC, not the values in its table 4. With those, the factor at 8 cores is about 9 instead of 11. We also left ROC out of the table: table 4 lists a bound of 10,287 cycles for 8 cores, but the paper's own formula, (2(N−1)N + 1) · N · SW, gives 115,712. The ZCLLC and ZIV + ROC values do match their formulas.
+
+## The idea: move the victim instead
+
+The victim doesn't have to leave the LLC. It can move to another set, as long as the tag array remembers where it went.
 
 <RelocationSteps />
 
-## Architecture
+1. **Choose the victim** in the full set (tree LRU).
+2. **Choose the destination.** `next_rs` points to a set with a free place, and takes the eligible sets in turn.
+3. **Move the line** and store its new location in its tag entry.
 
-<Architecture />
+A core that asks for B later finds the tag as usual, and the tag points to set 9.
 
-Design decisions worth noting:
+### Why is there always a place to go?
 
-- **Separate tag and data arrays.** Tags point to wherever their data lives, and data entries point back to their tag. This is what lets a line move to another set without changing how it is looked up.
-- **A tag array shaped like the private caches.** There is one tag for every line in the LLC, arranged in the same sets as the cores' own caches. In the 8-core configuration that is 128 sets of 32 tags, next to a data array of 1,024 sets of 4 ways.
-- **A pipelined lookup.** Comparing 32 tags and combining the results in one cycle makes a long path, so a lookup is split into four: read, compare, combine, decide.
-- **SRAM where it counts.** Tags, pointers, sharers, LRU and data sit in single-port SRAMs. Only the state bits are flip-flops.
-- **Tree LRU and round-robin destinations.** The victim is picked with tree LRU, and relocations take turns between the sets that have room.
-- **Idle slots do useful work.** A slot nobody needs goes to another waiting core, or writes one evicted line back to memory. If both want it, they alternate.
+Two facts together guarantee it:
 
-<RequestPaths />
+- **Capacity.** The LLC has at least as many lines as all the private caches. The core that misses has a free place in its own cache, so the cores hold fewer lines than the LLC has. At least one LLC line is not held by anyone.
+- **The vacancy invariant (VINV).** That line must also be empty or clean, so that it can be overwritten without a memory write. The VINV limits how many dirty lines may stay in the LLC with no core holding them. At the limit, a dirty line is written back **when its last core releases it**, not later, when another request needs the place.
 
-## Verification
+So the memory write is not skipped. It is moved to the releasing core's slot, where nobody else has to wait for it.
 
-A cache that moves lines between sets is easy to get subtly wrong. Verification is built as a pipeline that finds bugs automatically and makes every failure reproducible.
+## The alternative: a wide data array
 
-<VerificationFlow />
+Relocation is only needed because 32 lines can compete for 4 ways. If the data array copied the private caches' shape, with 128 sets of 8 × 4 = **32 ways**, all of them would fit. No core's line would ever be pushed out.
 
-- **Python golden model.** Generates a random but *legal* stream for each core by modelling its private cache, so a core only writes back lines it really holds dirty. Afterwards it checks every load, and every decision the arbiter made.
-- **Self-checking testbench.** Drives all cores independently and stops the run if a request ever waits longer than the guaranteed limit.
-- **Assertions in the RTL.** Check, for example, that a relocation never overwrites dirty data, that its destination really has room, and that no request overruns its slot.
-- **Several configurations.** The full 8-core setup, plus tiny ones with only 16 lines, where rare corner cases come up constantly.
+<WideVsNarrow />
 
-**Synthesis.** The design goes through Yosys, with flows for iCE40 FPGAs and GF180MCU standard cells. An early iCE40 run on a very small configuration showed the arbiter's request select and the tag lookup sitting together in one 20-level path. Both now end in registers. The current version hasn't been re-measured yet.
+The problem is that the width follows the system: 8 cores with 8 private ways already need 64 ways. The paper considers this design and rejects it on cost **[paper, section 5.6]**. For 8 cores with 128 × 4 private caches, it compares:
 
-**Tools:** SystemVerilog · Verilator 5 · GTKWave · Yosys · sv2v · Python 3 · Make
+| | Sets × ways | Hardware | Delay |
+|---|---|---:|---:|
+| ZCLLC | 2,048 × 8 | 1× | 1× |
+| Wide LLC | 128 × 40 | **2.1×** | **4.5×** |
 
-## What's Next
+The paper uses N × (W + 1) = 40 ways, one more per core than the minimum, and a CACTI estimate at 22 nm. Relocation itself costs about 6% extra storage and 1–3 cycles for a 1 MB LLC.
 
-- **Directed tests and functional coverage** of every FSM state and relocation path.
-- **A UVM testbench.**
-- **Cache banking** and a parameterizable tag lookup width.
+> **In this implementation the gap is smaller.** A conventional cache compares the tags of all its data ways. Ours finds the line in the tag array and then reads one data line, so its 32 tag compares are the same for both shapes. With the same requests, 128 × 32 data gave **0 relocations** against about 1,000 for 1,024 × 4, with nearly the same memory traffic **[ours, [D9](https://github.com/Kanwarpartap-Pannu/ZeroCost-LLC/blob/main/docs/design_decisions.md#d9-tag-array-geometry-mirrors-the-private-caches)]**. What relocation keeps is a data array whose shape does not depend on the cores.
 
-## How It Was Built
+## What relocation costs: the tag compare
 
-I wrote the original RTL (the cache controller, the tag array with relocation and the VINV, the data array, the writeback buffer and the memory) and made the design decisions. I used Claude as an assistant for later RTL changes made at my direction, the Python verification scripts, the multi-core testbench, the synthesis scripts and the documentation. The repository's README has the details.
+A relocated line can be anywhere, so the tag array must be able to find every line. It therefore copies the private caches' shape: **128 sets × 32 ways**. All 32 lines that can compete for a set have a tag there.
 
-## Explore the Repository
+The price is that every lookup compares 32 tags, and that number grows with cores × private ways. It affects area and speed differently:
 
-The GitHub repository has the full RTL and testbench, plus documentation for each part of the design:
+| Step | More ways means | Why |
+|---|---|---|
+| **Compare** each tag with the address | more area, about the same delay | all compares run side by side |
+| **Combine** the 32 match bits into one result | more area **and** more delay | an OR tree, which gets deeper |
 
-- [Relocation flow](https://github.com/Kanwarpartap-Pannu/ZeroCost-LLC/blob/main/docs/relocation_flow.md): a cycle-by-cycle walkthrough and why the VINV works.
-- [Cache controller FSM](https://github.com/Kanwarpartap-Pannu/ZeroCost-LLC/blob/main/docs/states.md): what each state does.
-- [Tag Array](https://github.com/Kanwarpartap-Pannu/ZeroCost-LLC/blob/main/docs/modules/Tag_Array.md), [Data Array](https://github.com/Kanwarpartap-Pannu/ZeroCost-LLC/blob/main/docs/modules/Data_Array.md) and [Writeback Buffer](https://github.com/Kanwarpartap-Pannu/ZeroCost-LLC/blob/main/docs/modules/Writeback_Buffer.md) module documentation.
-- [Verification guide](https://github.com/Kanwarpartap-Pannu/ZeroCost-LLC/blob/main/docs/verification.md): the golden model, testbench and regression flow.
+So the two steps are put in different clock cycles:
 
-To try it yourself, clone the repository and run `make rand` to simulate a random test, then `make wave` to open the waveforms.
+<LookupSteps />
+
+### Splitting or banking
+
+| Approach | Compares per cycle | Delay, lookup alone, 64 tags **[ours]** | Lookup cycles |
+|---|---:|---:|---:|
+| Everything in one cycle | 64 | 3.40 ns | 1 |
+| **Compare, then combine (built)** | 64 | **2.22 ns** | 2 |
+| Tag banks of 16 (explored) | 16 | 2.98 ns | 5 |
+| Tag banks of 8 (explored) | 8 | 2.95 ns | 9 |
+
+These are iCE40 estimates without routing, taken before the tags moved into SRAM, which added the ACTIVE read cycle. The 32-way shape has not been synthesized yet. In the small setup, with 8 tags, the split made no difference to the clock, because the lookup was not the slowest path there ([D13](https://github.com/Kanwarpartap-Pannu/ZeroCost-LLC/blob/main/docs/design_decisions.md#d13-tag-lookup-split-into-compare-and-combine)).
+
+**Banks** compare a few tags per cycle and reuse the same comparators. That saves area, but not delay: the compares were not what made the path long, and choosing a bank adds logic. The extra cycles also make every slot longer. Banks are therefore worth it only if area matters more than latency. See [D13](https://github.com/Kanwarpartap-Pannu/ZeroCost-LLC/blob/main/docs/design_decisions.md#d13-tag-lookup-split-into-compare-and-combine).
+
+## The result
+
+- **No inclusion victims.** No core loses a line because of another core's request.
+- **A bounded worst case.** New and relocated lines only go into empty or clean places, so a miss never waits for a memory write. Every request finishes in one slot.
+- **A small, fixed price.** Three cycles per relocation, a pointer in each direction, and the 32-way tag compare.
+
+In this RTL a slot is 26 cycles, with a 10-cycle memory. A single request is answered within (N + 1) slots, which is **234 cycles** for 8 cores. The longest wait in the regression was 233 **[ours]**. This bound is for one request; a core that must first write back an old line sends two.
+
+### Limits of the current shape
+
+With 4,096 lines, the LLC is exactly as large as the private caches together. The VINV then leaves no room for dirty lines that no core holds, so each one is written back as soon as it is released. A larger LLC gives it room, but every line needs a tag, so the tag array gets wider too ([D9](https://github.com/Kanwarpartap-Pannu/ZeroCost-LLC/blob/main/docs/design_decisions.md#d9-tag-array-geometry-mirrors-the-private-caches)).
+
+## More Detail on GitHub
+
+This page is the [Why Relocation Is Needed](https://github.com/Kanwarpartap-Pannu/ZeroCost-LLC/blob/main/docs/why_relocation.md) document from the repository. The rest of the design is documented there:
+
+- [README](https://github.com/Kanwarpartap-Pannu/ZeroCost-LLC/blob/main/README.md): the architecture, how to run it, and how Claude was used as an assistant.
+- [Relocation Flow](https://github.com/Kanwarpartap-Pannu/ZeroCost-LLC/blob/main/docs/relocation_flow.md): the three relocation cycles and the VINV.
+- [TDM Arbiter](https://github.com/Kanwarpartap-Pannu/ZeroCost-LLC/blob/main/docs/modules/TDM_Arbiter.md): slots, and the longest a core can wait.
+- [States](https://github.com/Kanwarpartap-Pannu/ZeroCost-LLC/blob/main/docs/states.md): what happens to a request, state by state.
+- [Verification](https://github.com/Kanwarpartap-Pannu/ZeroCost-LLC/blob/main/docs/verification.md): the golden model, testbench and regression.
+- [Design Decisions](https://github.com/Kanwarpartap-Pannu/ZeroCost-LLC/blob/main/docs/design_decisions.md): the choices made and the alternatives.
+- [Synthesis](https://github.com/Kanwarpartap-Pannu/ZeroCost-LLC/blob/main/docs/synthesis.md) and [Critical Path](https://github.com/Kanwarpartap-Pannu/ZeroCost-LLC/blob/main/docs/critical_path.md): the Yosys flow and timing analysis.

@@ -1,0 +1,60 @@
+---
+// What happens when a request finds its LLC set full, in a conventional LLC and in ZCLLC.
+// Drawn from the first flowchart in docs/why_relocation.md in the ZeroCost-LLC repository.
+import DiagramFrame from "../DiagramFrame.astro";
+
+const paths = [
+  {
+    tone: "warn",
+    title: "Conventional LLC",
+    steps: ["Evict it from the LLC", "Cores holding it must give it up too"],
+    result: "Delay depends on the other cores",
+  },
+  {
+    tone: "ok",
+    title: "ZCLLC",
+    steps: ["Move it to another set", "3 cycles, and no core notices"],
+    result: "Done in this slot",
+  },
+];
+---
+
+<DiagramFrame label="The problem" title="What happens when the set is full">
+  <div class="box mx-auto max-w-md">Core 0 requests line X</div>
+  <div class="arrow" aria-hidden="true">↓</div>
+  <div class="box question mx-auto max-w-md">Is there a free or clean, unheld line in X's set?</div>
+
+  <div class="mt-5 grid gap-5 md:grid-cols-3">
+    <div class="col">
+      <div class="branch">Yes</div>
+      <div class="box">Use its place</div>
+      <div class="arrow" aria-hidden="true">↓</div>
+      <div class="box ok">Done in this slot</div>
+    </div>
+    {paths.map((p) => (
+      <div class="col">
+        <div class="branch">No: pick a victim · <span class={p.tone}>{p.title}</span></div>
+        {p.steps.map((s) => (
+          <>
+            <div class="box">{s}</div>
+            <div class="arrow" aria-hidden="true">↓</div>
+          </>
+        ))}
+        <div class={`box ${p.tone}`}>{p.result}</div>
+      </div>
+    ))}
+  </div>
+</DiagramFrame>
+
+<style>
+  .col { border: 1px solid var(--site-border); border-radius: 0.75rem; background: var(--site-page); padding: 1rem; }
+  .branch { margin-bottom: 0.75rem; font-size: 0.875rem; font-weight: 600; color: var(--site-heading); }
+  .branch .warn { color: var(--dg-warn-fg); }
+  .branch .ok { color: var(--dg-ok-fg); }
+  .box { border: 1px solid var(--site-border); border-radius: 0.5rem; background: var(--site-page); padding: 0.6rem 0.9rem; text-align: center; font-size: 0.875rem; line-height: 1.5rem; color: var(--site-heading); }
+  .col .box { background: var(--site-surface); }
+  .box.question { border-style: dashed; border-color: var(--site-accent); }
+  .col .box.warn { border-color: var(--dg-warn-bd); background: var(--dg-warn-bg); }
+  .col .box.ok { border-color: var(--dg-ok-bd); background: var(--dg-ok-bg); }
+  .arrow { text-align: center; line-height: 1.5rem; color: var(--site-muted); }
+</style>

@@ -191,6 +191,21 @@ body > footer {
     font-weight: 600;
   }
 
+  .project-content blockquote {
+    @apply my-6 rounded-r-lg py-4 pr-5 pl-5;
+    border-left: 3px solid var(--site-accent);
+    background: var(--site-surface);
+  }
+
+  .project-content blockquote p:last-child {
+    margin-bottom: 0;
+  }
+
+  .project-content .formula {
+    @apply text-center font-mono text-lg;
+    color: var(--site-heading);
+  }
+
   /* Only style standalone Markdown images */
 
   .project-content > p > img,

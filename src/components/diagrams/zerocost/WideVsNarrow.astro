@@ -1,0 +1,45 @@
+---
+// A 32-way data array against a 4-way one with relocation.
+// Drawn from docs/why_relocation.md in the ZeroCost-LLC repository.
+import DiagramFrame from "../DiagramFrame.astro";
+
+const options = [
+  {
+    title: "Wide data array",
+    shape: "128 sets × 32 ways",
+    ways: 32,
+    points: ["All 32 lines fit, so nothing is relocated.", "Ways = cores × private ways, so the LLC widens with every core."],
+  },
+  {
+    title: "Narrow data array + relocation",
+    shape: "1,024 sets × 4 ways",
+    ways: 4,
+    points: ["4 lines fit, and the rest move to other sets.", "The shape does not depend on the cores. It needs pointers and 3 more cycles."],
+  },
+];
+---
+
+<DiagramFrame label="Two ways to solve it" title="32 held lines can want the same set">
+  <div class="grid gap-5 md:grid-cols-2">
+    {options.map((o) => (
+      <div class="col rounded-xl border p-5">
+        <div class="text-sm font-semibold text-heading">{o.title}</div>
+        <div class="mt-1 font-mono text-xs text-muted">{o.shape}</div>
+        <div class="my-4">
+          <div class="mb-1 font-mono text-[11px] text-muted">one set</div>
+          <div class="ways" aria-hidden="true">
+            {Array.from({ length: 32 }, (_, i) => <span class={i < o.ways ? "way" : "way none"} />)}
+          </div>
+        </div>
+        {o.points.map((p) => <div class="mt-2 text-sm leading-6 text-body">{p}</div>)}
+      </div>
+    ))}
+  </div>
+</DiagramFrame>
+
+<style>
+  .col { border-color: var(--site-border); background: var(--site-page); }
+  .ways { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 3px; }
+  .way { height: 1.1rem; border: 1px solid var(--dg-shared-bd); border-radius: 3px; background: var(--dg-shared-bg); }
+  .way.none { visibility: hidden; }
+</style>
